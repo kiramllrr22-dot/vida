@@ -3,7 +3,7 @@
 window.ETAPES = [
   { id: 'bebe', nom: 'bébé', sous: 'les premiers sons' },
   { id: 'nino', nom: 'enfant', sous: 'la maison, l’école, les jeux', bientot: true },
-  { id: 'ado', nom: 'ado', sous: 'musique et argot', bientot: true },
+  { id: 'ado', nom: 'jeunesse', sous: 'musique et argot', bientot: true },
   { id: 'encuentro', nom: 'la rencontre', sous: 'disquettes et premiers rendez-vous' },
   { id: 'boda', nom: 'le mariage', sous: 'la famille et la fête', bientot: true },
   { id: 'panama', nom: 'panama', sous: 'le grand voyage' },

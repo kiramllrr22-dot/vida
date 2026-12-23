@@ -75,26 +75,19 @@ function nouveauxPerso() { return de('mot').filter(i => !i.stage || S.finies.inc
 function serie() { let n = 0, d = new Date(); if (!S.jours[jour(d)]) d.setDate(d.getDate() - 1); while (S.jours[jour(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
 
 /* ---------- dessins ---------- */
-const T = 'fill="none" stroke="#24324F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
-const D = {
-  bebe: `<ellipse cx="32" cy="27" rx="22" ry="12" fill="#F2937F"/><path d="M26 26c-4-14 16-14 12 0z" fill="#FBD788"/><circle cx="32" cy="46" r="10"/><ellipse cx="32" cy="27" rx="22" ry="12"/>`,
-  nino: `<path d="M32 6 50 26 32 46 14 26z" fill="#A9CBEA"/><path d="M32 6v40M14 26h36M32 46c-8 4 8 8 0 14"/>`,
-  ado: `<path d="M12 38V32a20 20 0 0 1 40 0v6"/><rect x="8" y="36" width="11" height="17" rx="5" fill="#F2937F"/><rect x="45" y="36" width="11" height="17" rx="5" fill="#F2937F"/>`,
-  encuentro: `<path d="M12 28h24l14-6v12l-8 2a15 15 0 1 1-30-8z" fill="#FBD788"/><circle cx="27" cy="38" r="5" fill="#FFF8EC"/><path d="M34 17c-9-6-4-13 0-8 4-5 9 2 0 8z" fill="#F2937F"/>`,
-  boda: `<circle cx="24" cy="38" r="15"/><circle cx="41" cy="38" r="15"/><path d="M19 17l5-7 5 7-5 6z" fill="#A9CBEA"/>`,
-  panama: `<circle cx="47" cy="17" r="8" fill="#FBD788"/><path d="M30 56c2-12 1-20-3-28"/><path d="M27 28c-8-8-17-4-19 3 7-3 13-3 19-3zM27 28c0-10 9-15 16-10-7 1-12 5-16 10zM27 28c8-3 15 1 16 9-5-5-10-8-16-9z" fill="#CDE8D2"/><path d="M8 57c8-5 14 4 24 0s16-4 24 0"/>`,
-  perrito: `<ellipse cx="32" cy="42" rx="14" ry="11" fill="#FBD788"/><circle cx="14" cy="28" r="5" fill="#FBD788"/><circle cx="25" cy="17" r="5" fill="#FBD788"/><circle cx="39" cy="17" r="5" fill="#FBD788"/><circle cx="50" cy="28" r="5" fill="#FBD788"/>`,
-  viejitos: `<path d="M20 10v30h24M20 26h22v14M12 54c12 5 28 5 40 0M20 40l-3 15M44 40l3 15"/><path d="M20 32h22v8H20z" fill="#F2937F"/>`,
-};
-const dessin = id => `<svg viewBox="0 0 64 64" ${T} aria-hidden="true">${D[id]}</svg>`;
+const dessin = id => `<svg viewBox="0 0 32 32" aria-hidden="true">${window.DIBUJOS[id] || window.DIBUJOS.loro}</svg>`;
 const HP = `<svg viewBox="0 0 24 24" fill="none" stroke="#24324F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>`;
 const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="#24324F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`;
 
 /* ---------- accueil ---------- */
+const amor = () => R.apodo || 'cariño';
+const saludo = () => { const h = new Date().getHours(); return (h >= 5 && h < 12 ? 'buenos días' : h >= 12 && h < 19 ? 'buenas tardes' : 'buenas noches') + ', ' + amor(); };
+const MIMOS = ['qué bueno verte.', 'te estaba esperando.', '¿cómo estás, mi amor?', 'hoy también te quiero.', '¿me regalas unos minutos?', 'hablas cada día más lindo.', 'un ratico de español y un beso.'];
+const mimo = () => MIMOS[Math.floor(Date.now() / 864e5) % MIMOS.length];
 function accueil() {
   arreter(); scrollTo(0, 0);
   if (!S.vues.bienvenue && R.bienvenida) {
-    app.innerHTML = `<div class="pile" style="padding-top:12vh"><div style="width:120px">${dessin('bebe')}</div><h1>hola, ${esc(R.el || 'tú')}.</h1><p style="font-size:1.2rem">${esc(nom(R.bienvenida))}</p><button class="btn" id="go">nacer</button><p class="gris petit">${esc(R.ella || 'ta prof')} suit tes progrès 👀 : tes jours, tes minutes, tes erreurs et ce que tu écris sur les chansons. pas ta voix, elle reste sur ton téléphone.</p></div>`;
+    app.innerHTML = `<div class="pile" style="padding-top:12vh"><div style="width:130px">${dessin('loro')}</div><h1>${esc(saludo())}.</h1><p style="font-size:1.2rem">${esc(nom(R.bienvenida))}</p><button class="btn" id="go">nacer</button><p class="gris petit">${esc(R.ella || 'ta prof')} suit tes progrès 👀 : tes jours, tes minutes, tes erreurs et ce que tu écris sur les chansons. pas ta voix, elle reste sur ton téléphone.</p></div>`;
     $('#go').onclick = () => { S.vues.bienvenue = 1; sauver(); accueil(); }; return;
   }
   const ici = actuelle(), n = serie(), H = 122, haut = E.length * H;
@@ -103,7 +96,7 @@ function accueil() {
   let compte = ''; if (R.panama) { const j = Math.ceil((new Date(R.panama + 'T00:00') - new Date()) / 864e5); if (j > 0) compte = `panama dans ${j} jour${j > 1 ? 's' : ''}`; else if (j > -30) compte = '¡estamos en panamá!'; }
   const sem = Math.max(0, Math.floor((new Date(jour()) - new Date(S.debut)) / 6048e5)), ms = de('mision'), mi = ms.length ? ms[sem % ms.length] : null, mk = mi ? sem + ':' + mi.id : '';
   const su = de('surprise');
-  app.innerHTML = `<header class="tete"><div><h1>hola, ${esc(R.el || 'tú')}.</h1><p class="gris">${esc(compte || '¿qué más?')}</p></div><p class="serie"><b>${n}</b><span class="petit">jour${n > 1 ? 's' : ''} de suite</span></p></header>
+  app.innerHTML = `<header class="tete"><div><h1>${esc(saludo())}.</h1><p class="gris">${esc(mimo())}</p>${compte ? `<p class="etiq">${esc(compte)}</p>` : ''}</div><p class="serie"><b>${n}</b><span class="petit">jour${n > 1 ? 's' : ''} de suite</span></p></header>
   <section class="temps"><h2>${S.jours[jour()] ? 'encore un peu ?' : 'tu as combien de temps ?'}</h2><div class="rang">${[5, 15, 30].map(m => `<button data-min="${m}">${m}<small>minutes</small></button>`).join('')}</div></section>
   ${mi ? `<section class="bloc mission"><h3>mission à deux de la semaine</h3><p>${esc(nom(mi.data.texte))}</p><label><input type="checkbox" id="mi" ${S.missions[mk] ? 'checked' : ''}> mission accomplie</label></section>` : ''}
   ${blocChanson()}
@@ -324,7 +317,7 @@ const ECR = {
 };
 async function fin() {
   noter(minutes); const f = bilan.fini, avant = de('surprise').length;
-  app.innerHTML = `<div class="pile" style="padding-top:8vh"><div style="width:110px">${dessin(f || actuelle() || 'panama')}</div><h1>${f ? 'étape vécue : ' + E.find(e => e.id === f).nom : 'listo.'}</h1><p>${minutes} minutes, ${bilan.bon} bonne${bilan.bon > 1 ? 's' : ''} réponse${bilan.bon > 1 ? 's' : ''}. ${serie()} jour${serie() > 1 ? 's' : ''} de suite.</p>${bilan.it.length ? `<div class="bloc"><h3>l’italien est passé par là</h3>${bilan.it.map(m => `<p>${esc(m[2])} → <b>${esc(m[0])}</b></p>`).join('')}</div>` : ''}<div id="nv"></div><button class="btn" id="go">retour à ma vie</button></div>`;
+  app.innerHTML = `<div class="pile" style="padding-top:8vh"><div style="width:110px">${dessin(f || 'loro')}</div><h1>${f ? 'étape vécue : ' + E.find(e => e.id === f).nom : 'listo.'}</h1><p>${minutes} minutes, ${bilan.bon} bonne${bilan.bon > 1 ? 's' : ''} réponse${bilan.bon > 1 ? 's' : ''}. ${serie()} jour${serie() > 1 ? 's' : ''} de suite.</p>${bilan.it.length ? `<div class="bloc"><h3>l’italien est passé par là</h3>${bilan.it.map(m => `<p>${esc(m[2])} → <b>${esc(m[0])}</b></p>`).join('')}</div>` : ''}<div id="nv"></div><button class="btn" id="go">retour à ma vie</button></div>`;
   $('#go').onclick = accueil; await sauver(true);
   if (!apercu && !demo) try { const d = await rpc('vida_abrir', { p_code: code }); if (d) { poser(d); ecrire('vida.copie', { reglages: d.reglages, contenu: d.contenu, fermees: d.fermees }); if (de('surprise').length > avant && $('#nv')) $('#nv').innerHTML = '<p class="verdict ok"><b>une surprise s’est ouverte.</b>elle t’attend sur l’accueil.</p>'; } } catch {}
 }

@@ -122,14 +122,14 @@ function chansons() {
 function reglages() {
   const d = reg.data, z = $('#z');
   z.innerHTML = `<div class="bloc pile"><h2>son lien personnel</h2><p>envoie-le-lui le jour j. toute personne qui a ce lien peut ouvrir l’app, donc garde-le pour vous deux.</p><p class="code petit" style="overflow-wrap:anywhere">${esc(lien())}</p><button class="btn" id="cp">copier le lien</button><button class="btn clair" id="nv">créer un nouveau lien (l’ancien ne marchera plus)</button></div>
-  <form class="pile bloc"><h2>réglages</h2><label>son prénom<input name="el" value="${esc(d.el)}"></label><label>le tien<input name="ella" value="${esc(d.ella)}"></label><label>date du départ au panama (pour le compte à rebours)<input type="date" name="panama" value="${esc(d.panama)}"></label><label>message de la toute première ouverture<textarea name="bienvenida" style="min-height:130px">${esc(d.bienvenida)}</textarea></label><button class="btn">enregistrer</button></form>
+  <form class="pile bloc"><h2>réglages</h2><label>son prénom<input name="el" value="${esc(d.el)}"></label><label>le petit nom que tu lui donnes<input name="apodo" value="${esc(d.apodo || 'cariño')}"></label><label>ton prénom<input name="ella" value="${esc(d.ella)}"></label><label>date du départ au panama (pour le compte à rebours)<input type="date" name="panama" value="${esc(d.panama)}"></label><label>message de la toute première ouverture<textarea name="bienvenida" style="min-height:130px">${esc(d.bienvenida)}</textarea></label><button class="btn">enregistrer</button></form>
   <div class="bloc pile"><h2>remettre à zéro</h2><p>efface sa progression. utile si tu as testé son lien avant de le lui offrir.</p><button class="btn clair" id="z0">effacer la progression</button></div>`;
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(lien()); toast('lien copié'); } catch { toast('sélectionne le lien et copie-le à la main'); } };
   const deux = (b, f) => { const t = b.textContent; b.onclick = () => { if (!b.dataset.s) { b.dataset.s = 1; b.textContent = 'sûre ? touche encore'; setTimeout(() => { if (b.isConnected) { delete b.dataset.s; b.textContent = t; } }, 4000); } else f(); }; };
   const nouveau = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
   deux($('#nv'), () => faire(db.from('vida_reglages').update({ code: nouveau() }).eq('id', 1), 'nouveau lien créé'));
   deux($('#z0'), async () => { const r = await db.from('vida_reglages').update({ code: nouveau() }).eq('id', 1); if (r.error) return toast(r.error.message); faire(db.from('vida_progres').update({ state: {} }).eq('id', 1), 'effacé. son lien a changé : copie le nouveau'); });
-  $('form').onsubmit = e => { e.preventDefault(); const f = e.target; faire(db.from('vida_reglages').update({ data: { ...d, el: f.el.value.trim(), ella: f.ella.value.trim(), panama: f.panama.value, bienvenida: f.bienvenida.value.trim() } }).eq('id', 1), 'enregistré'); };
+  $('form').onsubmit = e => { e.preventDefault(); const f = e.target; faire(db.from('vida_reglages').update({ data: { ...d, el: f.el.value.trim(), ella: f.ella.value.trim(), apodo: f.apodo.value.trim(), panama: f.panama.value, bienvenida: f.bienvenida.value.trim() } }).eq('id', 1), 'enregistré'); };
 }
 demarrer();
 })();
