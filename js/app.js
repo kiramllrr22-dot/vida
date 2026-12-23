@@ -1,0 +1,293 @@
+(() => {
+const $ = s => document.querySelector(s), app = $('#app'), E = window.ETAPES, U = window.UNITES, cfg = window.VIDA_CONFIG || {};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const jour = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return jour(d); };
+const melange = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const lire = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const toast = t => { $('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3200); };
+
+/* ---------- base ---------- */
+const apercu = location.hash.startsWith('#apercu'), demo = !!window.VIDA_DEMO;
+let code = (location.hash.match(/c=([\w-]+)/) || [])[1] || lire('vida.code') || '';
+let R = {}, items = [], fermees = [], S = neuf();
+function neuf() { return { t: 0, debut: jour(), jours: {}, fait: {}, finies: [], cartes: {}, conf: {}, missions: {}, vues: {} }; }
+async function rpc(nom, corps) {
+  const r = await fetch(cfg.url + '/rest/v1/rpc/' + nom, { method: 'POST', headers: { apikey: cfg.cle, 'content-type': 'application/json' }, body: JSON.stringify(corps) });
+  if (!r.ok) throw new Error('http ' + r.status); return r.json();
+}
+let attente;
+function sauver(vite) {
+  S.t = Date.now(); if (apercu || demo) return Promise.resolve();
+  ecrire('vida.etat', S); clearTimeout(attente);
+  const go = () => rpc('vida_guardar', { p_code: code, p_state: S }).catch(() => {});
+  if (vite) return go(); attente = setTimeout(go, 1500); return Promise.resolve();
+}
+function poser(d) { R = d.reglages || {}; items = d.contenu || []; fermees = d.fermees || []; }
+async function charger() {
+  if (demo || apercu) {
+    let d = window.VIDA_DEMO; if (!d) d = lire('vida.apercu'); if (!d) return erreur('ouvre l’aperçu depuis ton espace.');
+    poser({ reglages: d.reglages, contenu: d.contenu.filter(c => apercu || !c.brouillon) }); return true;
+  }
+  if (!code) return demander();
+  try {
+    const d = await rpc('vida_abrir', { p_code: code });
+    if (!d) return demander('ce code ne marche pas (ou plus).');
+    ecrire('vida.code', code); poser(d); ecrire('vida.copie', { reglages: d.reglages, contenu: d.contenu, fermees: d.fermees });
+    const local = lire('vida.etat'), loin = d.state && d.state.t ? d.state : null;
+    if (lire('vida.pour') !== code) { ecrire('vida.pour', code); S = { ...neuf(), ...(loin || {}) }; }
+    else S = { ...neuf(), ...((local?.t || 0) > (loin?.t || 0) ? local : loin || {}) };
+    ecrire('vida.etat', S); if ((local?.t || 0) > (loin?.t || 0)) sauver();
+  } catch {
+    const c = lire('vida.copie'); if (!c) return erreur('pas de connexion. réessaie dans un moment.');
+    poser(c); S = { ...neuf(), ...(lire('vida.etat') || {}) }; toast('hors ligne : ta progression partira plus tard');
+  }
+  return true;
+}
+function erreur(t) { app.innerHTML = `<div class="pile"><h1>ay, ay, ay.</h1><p>${esc(t)}</p><button class="btn" id="re">réessayer</button></div>`; $('#re').onclick = () => location.reload(); }
+function demander(msg) {
+  app.innerHTML = `<form class="pile"><h1>¿quién eres?</h1><p>colle ici le lien ou le code que tu as reçu.</p>${msg ? `<p class="verdict">${esc(msg)}</p>` : ''}<label>ton code<input class="code" name="c" autocomplete="off" required></label><button class="btn">entrar</button></form>`;
+  $('form').onsubmit = async e => { e.preventDefault(); const v = e.target.c.value.trim(); code = (v.match(/c=([\w-]+)/) || [0, v])[1]; if (await charger()) accueil(); };
+}
+const nom = t => String(t ?? '').replaceAll('{el}', R.el || 'él').replaceAll('{ella}', R.ella || 'ella');
+const de = (k, st) => items.filter(i => i.kind === k && (st === undefined || i.stage === st));
+
+/* ---------- parcours ---------- */
+function etapes(st) {
+  const sc = de('escena', st), out = [];
+  (U[st] || []).forEach((u, i) => {
+    const k = st + i;
+    if (sc[i]) out.push({ k: 's' + sc[i].id, type: 'scene', sc: sc[i], min: 1 });
+    out.push({ k: k + 'l', type: 'lecon', u, min: 1.5 }, { k: k + 'q', type: 'quiz', u, min: 1.5 }, { k: k + 'm', type: 'mots', u, st, min: 2.5 }, { k: k + 'e', type: 'ecoute', u, min: 1.5 }, { k: k + 'd', type: 'dialogue', u, min: 2.5 }, { k: k + 'p', type: 'parler', u, min: 1.5 });
+  });
+  sc.slice((U[st] || []).length).forEach(s => out.push({ k: 's' + s.id, type: 'scene', sc: s, min: 1 }));
+  return out;
+}
+const reste = st => etapes(st).filter(e => !S.fait[e.k]);
+const part = st => { const t = etapes(st); return t.length ? 1 - reste(st).length / t.length : 0; };
+const ouvertes = () => E.filter(e => U[e.id]);
+const actuelle = () => (S.choix && reste(S.choix).length ? S.choix : ouvertes().find(e => reste(e.id).length)?.id) || null;
+const cle = m => m[0] + '|' + m[1];
+function tousMots() { const t = []; for (const st in U) U[st].forEach(u => t.push(...u.mots)); de('mot').forEach(i => t.push([i.data.es, i.data.fr, i.data.it || ''])); return t; }
+function aRevoir() { const j = jour(), t = tousMots(); return melange(t.filter(m => S.cartes[cle(m)] && S.cartes[cle(m)].du <= j)); }
+function nouveauxPerso() { return de('mot').filter(i => !i.stage || S.finies.includes(i.stage) || i.stage === actuelle()).map(i => [i.data.es, i.data.fr, i.data.it || '']).filter(m => !S.cartes[cle(m)]); }
+function serie() { let n = 0, d = new Date(); if (!S.jours[jour(d)]) d.setDate(d.getDate() - 1); while (S.jours[jour(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
+
+/* ---------- dessins ---------- */
+const T = 'fill="none" stroke="#24324F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+const D = {
+  bebe: `<ellipse cx="32" cy="27" rx="22" ry="12" fill="#F2937F"/><path d="M26 26c-4-14 16-14 12 0z" fill="#FBD788"/><circle cx="32" cy="46" r="10"/><ellipse cx="32" cy="27" rx="22" ry="12"/>`,
+  nino: `<path d="M32 6 50 26 32 46 14 26z" fill="#A9CBEA"/><path d="M32 6v40M14 26h36M32 46c-8 4 8 8 0 14"/>`,
+  ado: `<path d="M12 38V32a20 20 0 0 1 40 0v6"/><rect x="8" y="36" width="11" height="17" rx="5" fill="#F2937F"/><rect x="45" y="36" width="11" height="17" rx="5" fill="#F2937F"/>`,
+  encuentro: `<path d="M12 28h24l14-6v12l-8 2a15 15 0 1 1-30-8z" fill="#FBD788"/><circle cx="27" cy="38" r="5" fill="#FFF8EC"/><path d="M34 17c-9-6-4-13 0-8 4-5 9 2 0 8z" fill="#F2937F"/>`,
+  boda: `<circle cx="24" cy="38" r="15"/><circle cx="41" cy="38" r="15"/><path d="M19 17l5-7 5 7-5 6z" fill="#A9CBEA"/>`,
+  panama: `<circle cx="47" cy="17" r="8" fill="#FBD788"/><path d="M30 56c2-12 1-20-3-28"/><path d="M27 28c-8-8-17-4-19 3 7-3 13-3 19-3zM27 28c0-10 9-15 16-10-7 1-12 5-16 10zM27 28c8-3 15 1 16 9-5-5-10-8-16-9z" fill="#CDE8D2"/><path d="M8 57c8-5 14 4 24 0s16-4 24 0"/>`,
+  perrito: `<ellipse cx="32" cy="42" rx="14" ry="11" fill="#FBD788"/><circle cx="14" cy="28" r="5" fill="#FBD788"/><circle cx="25" cy="17" r="5" fill="#FBD788"/><circle cx="39" cy="17" r="5" fill="#FBD788"/><circle cx="50" cy="28" r="5" fill="#FBD788"/>`,
+  viejitos: `<path d="M20 10v30h24M20 26h22v14M12 54c12 5 28 5 40 0M20 40l-3 15M44 40l3 15"/><path d="M20 32h22v8H20z" fill="#F2937F"/>`,
+};
+const dessin = id => `<svg viewBox="0 0 64 64" ${T} aria-hidden="true">${D[id]}</svg>`;
+const HP = `<svg viewBox="0 0 24 24" fill="none" stroke="#24324F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>`;
+const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="#24324F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`;
+
+/* ---------- accueil ---------- */
+function accueil() {
+  arreter(); scrollTo(0, 0);
+  if (!S.vues.bienvenue && R.bienvenida) {
+    app.innerHTML = `<div class="pile" style="padding-top:12vh"><div style="width:120px">${dessin('bebe')}</div><h1>hola, ${esc(R.el || 'tú')}.</h1><p style="font-size:1.2rem">${esc(nom(R.bienvenida))}</p><button class="btn" id="go">nacer</button><p class="gris petit">${esc(R.ella || 'ta prof')} suit tes progrès 👀 : tes jours, tes minutes et tes erreurs. pas ta voix, elle reste sur ton téléphone.</p></div>`;
+    $('#go').onclick = () => { S.vues.bienvenue = 1; sauver(); accueil(); }; return;
+  }
+  const ici = actuelle(), n = serie(), H = 122, haut = E.length * H;
+  const pts = E.map((e, i) => [i % 2 ? 82 : 18, i * H + H / 2]);
+  let p = `M${pts[0]}`; for (let i = 1; i < pts.length; i++) { const m = (pts[i - 1][1] + pts[i][1]) / 2; p += ` C${pts[i - 1][0]} ${m} ${pts[i][0]} ${m} ${pts[i]}`; }
+  let compte = ''; if (R.panama) { const j = Math.ceil((new Date(R.panama + 'T00:00') - new Date()) / 864e5); if (j > 0) compte = `panama dans ${j} jour${j > 1 ? 's' : ''}`; else if (j > -30) compte = '¡estamos en panamá!'; }
+  const sem = Math.max(0, Math.floor((new Date(jour()) - new Date(S.debut)) / 6048e5)), ms = de('mision'), mi = ms.length ? ms[sem % ms.length] : null, mk = mi ? sem + ':' + mi.id : '';
+  const su = de('surprise');
+  app.innerHTML = `<header class="tete"><div><h1>hola, ${esc(R.el || 'tú')}.</h1><p class="gris">${esc(compte || '¿qué más?')}</p></div><p class="serie"><b>${n}</b><span class="petit">jour${n > 1 ? 's' : ''} de suite</span></p></header>
+  <section class="temps"><h2>${S.jours[jour()] ? 'encore un peu ?' : 'tu as combien de temps ?'}</h2><div class="rang">${[5, 15, 30].map(m => `<button data-min="${m}">${m}<small>minutes</small></button>`).join('')}</div></section>
+  ${mi ? `<section class="bloc mission"><h3>mission à deux de la semaine</h3><p>${esc(nom(mi.data.texte))}</p><label><input type="checkbox" id="mi" ${S.missions[mk] ? 'checked' : ''}> mission accomplie</label></section>` : ''}
+  <section class="chemin" style="height:${haut}px" aria-label="ta vie en espagnol"><svg viewBox="0 0 100 ${haut}" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="#FCDDD0" stroke-width="14" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+  ${E.map((e, i) => { const ok = U[e.id], f = ok && !reste(e.id).length, pc = ok ? Math.round(part(e.id) * 100) : 0; return `<button class="pas ${i % 2 ? 'd' : 'g'} ${!ok ? 'tard' : f ? 'fini' : e.id === ici ? 'ici' : ''}" style="top:${i * H + H / 2}px" data-st="${e.id}" ${ok ? '' : 'disabled'}><i class="rond">${dessin(e.id)}</i><span><b>${e.nom}</b><small>${!ok ? 'bientôt' : f ? 'vécu' : pc ? pc + ' %' : e.sous}</small></span></button>`; }).join('')}</section>
+  ${su.length || fermees.length ? `<section class="pile"><h2>tes surprises</h2><div class="surp">${su.map(s => `<button data-su="${s.id}">${esc(nom(s.data.titre || 'surprise'))}</button>`).join('')}${fermees.map(f => `<div>${f.apres && !S.finies.includes(f.apres) ? 'fermée. finis « ' + esc(E.find(e => e.id === f.apres)?.nom || '') + ' ».' : 'fermée. patience…'}</div>`).join('')}</div></section>` : ''}
+  <p class="gris petit" style="margin-top:26px">${apercu ? 'aperçu : rien n’est enregistré.' : esc(R.ella || 'ta prof') + ' suit tes progrès 👀'}</p>`;
+  app.querySelectorAll('[data-min]').forEach(b => b.onclick = () => seance(+b.dataset.min));
+  app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => ficheEtape(b.dataset.st));
+  app.querySelectorAll('[data-su]').forEach(b => b.onclick = () => surprise(b.dataset.su));
+  if (mi) $('#mi').onchange = e => { if (e.target.checked) S.missions[mk] = jour(); else delete S.missions[mk]; sauver(); };
+}
+function ficheEtape(st) {
+  const e = E.find(x => x.id === st), sc = de('escena', st).filter(s => S.fait['s' + s.id]);
+  scrollTo(0, 0);
+  app.innerHTML = `<div class="barre"><button id="x" aria-label="retour">←</button></div><div class="pile"><div style="width:96px">${dessin(st)}</div><h1>${e.nom}</h1><p class="gris">${e.sous}</p>
+  ${U[st].map((u, i) => `<div class="bloc"><h3>${i + 1}. ${esc(u.titre)}</h3><p class="gris petit">${S.fait[st + i + 'p'] ? 'fait' : u.mots.length + ' mots, un dialogue, un piège italien'}</p>${S.fait[st + i + 'l'] ? `<button class="petit" data-l="${i}" style="text-decoration:underline;padding:8px 0;min-height:44px">relire la leçon</button>` : ''}</div>`).join('')}
+  ${reste(st).length ? `<button class="btn" id="ch">${actuelle() === st ? 'c’est ici que tu en es' : 'continuer par cette étape'}</button>` : '<p class="verdict ok">étape vécue. les mots reviennent dans tes révisions.</p>'}
+  ${sc.length ? `<h2>relire l’histoire</h2>${sc.map(s => `<button class="btn clair" data-sc="${s.id}">${esc(nom(s.data.titre))}</button>`).join('')}` : ''}</div>`;
+  $('#x').onclick = accueil; if ($('#ch')) $('#ch').onclick = () => { S.choix = st; sauver(); accueil(); };
+  const seul = pas => { file = [pas]; idx = 0; total = 0; libre = () => ficheEtape(st); montrer(); };
+  app.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => seul({ type: 'scene', sc: items.find(i => i.id === b.dataset.sc) }));
+  app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => seul({ type: 'lecon', u: U[st][b.dataset.l] }));
+}
+async function surprise(id) {
+  const s = items.find(i => i.id === id); scrollTo(0, 0);
+  app.innerHTML = `<div class="barre"><button id="x" aria-label="retour">←</button></div><div class="pile"><h1>${esc(nom(s.data.titre))}</h1><div id="med"></div><p style="font-size:1.2rem;white-space:pre-wrap">${esc(nom(s.data.texte))}</p></div>`;
+  $('#x').onclick = accueil; if (!S.vues[id]) { S.vues[id] = jour(); sauver(); }
+  if (!s.media_type) return; $('#med').textContent = 'un momento…';
+  let m = s.media; if (!m && !demo && !apercu) m = await rpc('vida_media', { p_code: code, p_id: id }).catch(() => null);
+  if (!$('#med')) return; $('#med').textContent = '';
+  if (!m) { $('#med').textContent = apercu ? '(la photo ou le vocal s’affichera ici)' : 'impossible de l’ouvrir sans connexion.'; return; }
+  if (/^data:image\/(jpeg|png|webp)/.test(m)) { const i = new Image(); i.src = m; i.className = 'photo'; i.alt = s.data.titre || ''; $('#med').append(i); }
+  else if (/^data:audio\//.test(m)) { const a = document.createElement('audio'); a.controls = true; a.src = m; $('#med').append(a); }
+}
+
+/* ---------- voix ---------- */
+let voix = null; const synth = window.speechSynthesis;
+function choisirVoix() { const v = synth ? synth.getVoices() : [], l = x => x.lang.replace('_', '-').toLowerCase(); for (const p of ['es-ve', 'es-co', 'es-419', 'es-mx', 'es-us', 'es-']) { const f = v.find(x => l(x).startsWith(p)); if (f) { voix = f; return; } } }
+choisirVoix(); if (synth) synth.onvoiceschanged = choisirVoix;
+function dire(t, lent) { if (!synth) return toast('pas de voix sur cet appareil'); synth.cancel(); const u = new SpeechSynthesisUtterance(nom(t)); if (voix) u.voice = voix; u.lang = voix ? voix.lang : 'es-MX'; u.rate = lent ? .6 : .92; synth.speak(u); }
+let rec = null, flux = null;
+function arreter() { try { synth?.cancel(); } catch {} if (rec && rec.state === 'recording') { rec.onstop = null; rec.stop(); } flux?.getTracks().forEach(t => t.stop()); rec = flux = null; }
+async function micro(b, sortie) {
+  if (rec && rec.state === 'recording') { rec.stop(); return; }
+  try { flux = await navigator.mediaDevices.getUserMedia({ audio: true }); if (!b.isConnected) return arreter(); }
+  catch { sortie.textContent = 'micro non autorisé : dis-le quand même à voix haute.'; return; }
+  const m = []; rec = new MediaRecorder(flux); rec.ondataavailable = e => m.push(e.data);
+  rec.onstop = () => { flux?.getTracks().forEach(t => t.stop()); b.classList.remove('on'); b.setAttribute('aria-label', 'recommencer'); const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(new Blob(m, { type: rec?.mimeType || 'audio/mp4' })); sortie.replaceChildren(a); a.play().catch(() => {}); };
+  synth?.cancel(); rec.start(); b.classList.add('on'); b.setAttribute('aria-label', 'arrêter'); sortie.textContent = 'je t’écoute… touche encore pour arrêter.';
+}
+
+/* ---------- séance ---------- */
+let file = [], idx = 0, total = 0, libre = null, minutes = 0, bilan = null;
+function seance(min) {
+  libre = null; minutes = min; bilan = { bon: 0, faux: 0, it: [], fini: null }; const st = actuelle(); let t = min; file = [];
+  const rev = aRevoir().slice(0, min === 5 ? 6 : min === 15 ? 14 : 28), perso = nouveauxPerso().slice(0, min === 5 ? 1 : 3);
+  const cartes = [...rev, ...perso]; if (cartes.length) { file.push({ type: 'cartes', liste: cartes }); t -= cartes.length * .2; }
+  // l'étape choisie d'abord ; s'il reste du temps, la suivante. les pas restent dans l'ordre.
+  let suite = st ? reste(st).map(e => ({ ...e, st })) : [];
+  if (st) for (const e of ouvertes()) if (e.id !== st) suite.push(...reste(e.id).map(x => ({ ...x, st: e.id })));
+  for (const e of suite) { if (t < e.min * .6 && file.some(f => f.k)) break; file.push(e); t -= e.min; }
+  if (!file.length || (!st && file.length < 2)) { const m = melange(tousMots().filter(x => S.cartes[cle(x)])).slice(0, min); if (m.length && !cartes.length) file.push({ type: 'cartes', liste: m }); }
+  if (file.at(-1)?.type !== 'parler') { // on finit toujours par parler
+    const connus = []; for (const s in U) U[s].forEach((u, i) => { if (S.fait[s + i + 'l'] || file.some(f => f.u === u)) connus.push(...u.parler); });
+    if (connus.length) file.push({ type: 'parler', u: { parler: melange(connus).slice(0, min === 5 ? 1 : 2) } });
+  }
+  idx = 0; total = file.length; montrer();
+}
+const LIB = { scene: 'l’histoire', lecon: 'le piège italien', quiz: 'quiz', mots: 'nouveaux mots', cartes: 'révision', ecoute: 'écoute', dialogue: 'dialogue', parler: 'à toi de parler' };
+function montrer() {
+  arreter(); scrollTo(0, 0);
+  if (idx >= file.length) return libre ? libre() : fin();
+  const p = file[idx];
+  app.innerHTML = `<div class="barre"><button id="x" aria-label="quitter">×</button>${total ? `<i role="progressbar" aria-valuenow="${idx}" aria-valuemax="${total}"><b style="width:${idx / total * 100}%"></b></i>` : ''}</div><div class="pile" id="z"></div>`;
+  $('#x').onclick = () => { if (idx && !libre) noter(Math.max(1, Math.round(minutes * idx / total))); libre ? libre() : accueil(); };
+  ECR[p.type]($('#z'), p, () => { if (p.k) { S.fait[p.k] = jour(); if (p.st && !reste(p.st).length && !S.finies.includes(p.st)) { S.finies.push(p.st); bilan.fini = p.st; } sauver(); } idx++; montrer(); });
+}
+function noter(m) { const j = jour(); S.jours[j] = (S.jours[j] || 0) + m; sauver(); }
+const titre = (p, t) => `<p class="quoi">${LIB[p.type]}</p><h2>${esc(t)}</h2>`;
+const bouton = (z, t, f) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.onclick = f; z.append(b); return b; };
+const ajout = (z, h) => { const d = document.createElement('div'); d.innerHTML = h; const n = d.firstElementChild; z.append(n); n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return n; };
+
+const norm = s => String(s).toLowerCase().normalize('NFC').replace(/[¿?¡!.,;:«»()…]/g, ' ').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+const plat = s => norm(s).replace(/ñ/g, '~').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const nu = s => plat(s).replace(/^(el|la|los|las|un|una) /, '');
+const nuIt = s => plat(s).replace(/^(il|lo|la|i|gli|le|un|una|uno|el) /, '');
+function juger(rep, m) { // 'ok' | 'accent' | 'article' | 'it' | 'non'
+  if (norm(rep) === norm(m[0])) return 'ok';
+  if (plat(rep) === plat(m[0])) return 'accent';
+  if (nu(rep) === nu(m[0])) return /^(el|la|los|las) /.test(m[0]) ? 'article' : 'ok';
+  if (m[2] && nuIt(rep) === nuIt(m[2])) return 'it';
+  return 'non';
+}
+function carte(z, m, apres, encore) {
+  z.innerHTML = `<p class="quoi">${encore}</p><h2>${esc(m[1])}</h2><form class="pile"><input class="champ" name="r" aria-label="ta réponse en espagnol" placeholder="en espagnol" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="es"><div class="touches">${['á', 'é', 'í', 'ó', 'ú', 'ñ'].map(c => `<button type="button">${c}</button>`).join('')}</div><button class="btn">vérifier</button><button type="button" class="btn clair" id="nsp">je ne sais pas</button></form>`;
+  const f = z.querySelector('form'), i = f.r; i.focus({ preventScroll: true });
+  f.querySelectorAll('.touches button').forEach(b => b.onclick = () => { i.setRangeText(b.textContent, i.selectionStart, i.selectionEnd, 'end'); i.focus(); });
+  const juge = v => {
+    const c = S.cartes[cle(m)] || (S.cartes[cle(m)] = { b: 0, du: jour(), ok: 0, ko: 0 }), bon = ['ok', 'accent', 'article'].includes(v);
+    if (bon) { c.b = Math.min(6, c.b + 1); c.ok++; if (bilan) bilan.bon++; } else { c.b = 0; c.ko++; if (bilan) bilan.faux++; }
+    c.du = plus([0, 1, 3, 7, 16, 35, 70][c.b]);
+    if (v === 'it') { S.conf[cle(m)] = (S.conf[cle(m)] || 0) + 1; bilan?.it.push(m); }
+    sauver(); f.remove(); dire(m[0]);
+    const t = { ok: ['eso es.', ''], accent: ['presque parfait.', 'regarde l’accent.'], article: ['oui.', 'apprends-le avec son article.'], it: ['ça, c’est de l’italien.', `« ${m[2]} » reste en italie.`], non: ['pas encore.', 'il reviendra plus tard.'], nsp: ['pas grave.', 'maintenant tu le sais.'] }[v];
+    ajout(z, `<div class="verdict ${bon ? 'ok' : ''}" role="status"><b>${t[0]}</b><span class="es">${esc(m[0])}</span><br>${esc(t[1])}</div>`);
+    const r = document.createElement('div'); r.className = 'pile'; z.append(r); const e = document.createElement('button'); e.className = 'btn clair'; e.textContent = 'réécouter'; e.onclick = () => dire(m[0]); bouton(r, 'continuer', () => apres(bon)).focus({ preventScroll: true }); r.append(e);
+  };
+  f.onsubmit = e => { e.preventDefault(); if (i.value.trim()) juge(juger(i.value, m)); }; $('#nsp').onclick = () => juge('nsp');
+}
+function serieCartes(z, liste, suite) { const q = [...liste], vus = new Set(); let fait = 0; const n = q.length; const un = () => { if (!q.length) return suite(); const m = q.shift(); carte(z, m, bon => { if (!bon && !vus.has(cle(m))) { vus.add(cle(m)); q.push(m); } else fait++; un(); }, `mot ${Math.min(fait + 1, n)} sur ${n}`); }; un(); }
+
+const ECR = {
+  scene(z, p, ok) {
+    z.innerHTML = titre(p, nom(p.sc.data.titre)); let i = 0; const L = p.sc.data.lignes || [];
+    const b = bouton(z, 'suite', () => un()); const un = () => {
+      if (i >= L.length) return ok(); const [q, es, fr] = L[i++], moi = q === '{el}';
+      const n = document.createElement('button'); n.className = 'ligne ' + (!q ? 'narr' : moi ? 'moi' : ''); n.innerHTML = `${q ? `<b>${esc(nom(q))}</b>` : ''}<span class="es">${esc(nom(es))}</span><em hidden>${esc(nom(fr))}</em>`;
+      n.onclick = () => { n.querySelector('em').hidden = !n.querySelector('em').hidden; dire(es); }; b.before(n); if (q) dire(es);
+      if (i === 1) { const g = document.createElement('p'); g.className = 'gris petit'; g.textContent = 'touche une phrase pour l’entendre et la traduire.'; b.before(g); }
+      if (i >= L.length) b.textContent = 'continuer'; b.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    }; un();
+  },
+  lecon(z, p, ok) {
+    z.innerHTML = titre(p, p.u.titre) + `<p>${esc(p.u.lecon.regle)}</p><div class="bloc"><table class="comp"><tr><th>italien</th><th>espagnol</th><th>français</th></tr>${p.u.lecon.ex.map(e => `<tr><td class="it">${esc(e[0])}</td><td class="ok">${esc(e[1])}</td><td>${esc(e[2])}</td></tr>`).join('')}</table></div>`;
+    bouton(z, 'compris', ok);
+  },
+  quiz(z, p, ok) {
+    const q = melange(p.u.quiz); let i = 0;
+    const un = () => {
+      if (i >= q.length) return ok(); const [t, bon, f1, f2, pq] = q[i++];
+      z.innerHTML = `<p class="quoi">quiz, ${i} sur ${q.length}</p><h2>${esc(t)}</h2><div class="choix">${melange([bon, f1, f2]).map(r => `<button>${esc(r)}</button>`).join('')}</div>`;
+      const bs = [...z.querySelectorAll('.choix button')]; bs.forEach(b => b.onclick = () => {
+        const juste = b.textContent === bon; bs.forEach(x => { x.disabled = true; x.style.color = 'inherit'; if (x.textContent === bon) x.classList.add('bon'); }); if (!juste) b.classList.add('faux'); if (bilan) juste ? bilan.bon++ : bilan.faux++;
+        S.quiz = S.quiz || { ok: 0, ko: 0 }; juste ? S.quiz.ok++ : S.quiz.ko++; sauver();
+        ajout(z, `<div class="verdict ${juste ? 'ok' : ''}" role="status"><b>${juste ? 'eso es.' : 'pas tout à fait.'}</b>${esc(pq)}</div>`); bouton(z, 'continuer', un).focus({ preventScroll: true }); scrollTo({ top: 9999, behavior: 'smooth' });
+      });
+    }; un();
+  },
+  mots(z, p, ok) {
+    z.innerHTML = titre(p, 'touche un mot pour l’entendre') + `<div class="bloc"><table class="comp">${p.u.mots.map((m, i) => `<tr><td class="ok"><button data-i="${i}" style="padding:8px 0;font-weight:650;text-align:left;min-height:40px">${esc(m[0])}</button></td><td style="padding-top:16px">${esc(m[1])}</td></tr>`).join('')}</table></div>`;
+    z.querySelectorAll('[data-i]').forEach(b => b.onclick = () => dire(p.u.mots[b.dataset.i][0])); bouton(z, 'je suis prêt', () => serieCartes(z, melange(p.u.mots), ok));
+  },
+  cartes(z, p, ok) { serieCartes(z, p.liste, ok); },
+  ecoute(z, p, ok) {
+    let i = 0; const un = () => {
+      if (i >= p.u.ecoute.length) return ok(); const ph = p.u.ecoute[i++], mots = norm(ph).split(' '); let rep = [];
+      z.innerHTML = titre(p, 'qu’est-ce que tu entends ?') + `<button class="son" aria-label="écouter">${HP}</button><button class="petit gris" id="lent" style="min-height:44px">plus lentement</button><div class="mots rep" aria-label="ta phrase"></div><div class="mots src"></div>`;
+      $('.son').onclick = () => dire(ph); $('#lent').onclick = () => dire(ph, 1); const src = melange(mots.map((m, k) => ({ m, k })));
+      const v = bouton(z, 'vérifier', () => {
+        const juste = rep.map(r => r.m).join(' ') === mots.join(' '); v.remove(); z.querySelectorAll('.mots button').forEach(b => b.disabled = true);
+        ajout(z, `<div class="verdict ${juste ? 'ok' : ''}" role="status"><b>${juste ? 'bien entendu.' : 'écoute encore :'}</b><span class="es">${esc(ph)}</span></div>`); if (!juste) dire(ph, 1); bouton(z, 'continuer', un); scrollTo({ top: 9999, behavior: 'smooth' });
+      });
+      const des = () => { const mk = (x, a) => { const b = document.createElement('button'); b.textContent = x.m; b.onclick = a; return b; }; $('.rep').replaceChildren(...rep.map(x => mk(x, () => { rep = rep.filter(y => y !== x); des(); }))); $('.src').replaceChildren(...src.filter(x => !rep.includes(x)).map(x => mk(x, () => { rep.push(x); des(); }))); v.disabled = rep.length !== mots.length; };
+      des(); dire(ph);
+    }; un();
+  },
+  dialogue(z, p, ok) {
+    z.innerHTML = titre(p, 'réponds à voix haute, puis compare'); let i = 0; const L = p.u.dialogue;
+    const un = () => {
+      if (i >= L.length) { bouton(z, 'continuer', ok); return; } const [q, es, fr] = L[i++];
+      if (q === 'a') { const n = ajout(z, `<button class="ligne"><span class="es">${esc(es)}</span><em hidden>${esc(fr)}</em></button>`); n.onclick = () => { n.querySelector('em').hidden = false; dire(es); }; dire(es); un(); }
+      else { const n = ajout(z, `<div class="ligne moi"><b>dis en espagnol</b>${esc(fr)}</div>`); const b = bouton(z, 'je l’ai dit, montre', () => { b.remove(); n.innerHTML = `<b>toi</b><span class="es">${esc(es)}</span>`; n.onclick = () => dire(es); if (i >= L.length) dire(es); un(); }); b.scrollIntoView({ block: 'end', behavior: 'smooth' }); }
+    }; un();
+  },
+  parler(z, p, ok) {
+    let i = 0; const un = () => {
+      if (i >= p.u.parler.length) return ok(); const [es, fr] = p.u.parler[i++];
+      z.innerHTML = titre(p, fr) + `<p class="gris">enregistre-toi en espagnol, sans tricher.</p><button class="son mic" aria-label="enregistrer">${MIC}</button><div id="so" class="gris petit" style="text-align:center;min-height:24px" role="status"></div>`;
+      $('.mic').onclick = e => micro(e.currentTarget, $('#so'));
+      const b = bouton(z, 'écouter le modèle', () => {
+        if (rec?.state === 'recording') rec.stop(); b.remove(); dire(es); const n = ajout(z, `<button class="ligne" style="max-width:100%"><span class="es">${esc(es)}</span></button>`); n.onclick = () => dire(es);
+        const r = document.createElement('div'); r.className = 'pile'; z.append(r); const note = v => () => { S.parle = S.parle || { ok: 0, dur: 0 }; S.parle[v]++; sauver(); un(); };
+        bouton(r, 'je l’avais', note('ok')); bouton(r, 'c’était dur', note('dur')).classList.add('clair'); scrollTo({ top: 9999, behavior: 'smooth' });
+      });
+    }; un();
+  },
+};
+async function fin() {
+  noter(minutes); const f = bilan.fini, avant = de('surprise').length;
+  app.innerHTML = `<div class="pile" style="padding-top:8vh"><div style="width:110px">${dessin(f || actuelle() || 'panama')}</div><h1>${f ? 'étape vécue : ' + E.find(e => e.id === f).nom : 'listo.'}</h1><p>${minutes} minutes, ${bilan.bon} bonne${bilan.bon > 1 ? 's' : ''} réponse${bilan.bon > 1 ? 's' : ''}. ${serie()} jour${serie() > 1 ? 's' : ''} de suite.</p>${bilan.it.length ? `<div class="bloc"><h3>l’italien est passé par là</h3>${bilan.it.map(m => `<p>${esc(m[2])} → <b>${esc(m[0])}</b></p>`).join('')}</div>` : ''}<div id="nv"></div><button class="btn" id="go">retour à ma vie</button></div>`;
+  $('#go').onclick = accueil; await sauver(true);
+  if (!apercu && !demo) try { const d = await rpc('vida_abrir', { p_code: code }); if (d) { poser(d); ecrire('vida.copie', { reglages: d.reglages, contenu: d.contenu, fermees: d.fermees }); if (de('surprise').length > avant && $('#nv')) $('#nv').innerHTML = '<p class="verdict ok"><b>une surprise s’est ouverte.</b>elle t’attend sur l’accueil.</p>'; } } catch {}
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !demo && !apercu) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.addEventListener('online', () => { if (S.t && !apercu && !demo && code) sauver(); });
+charger().then(o => { if (o) accueil(); });
+})();
