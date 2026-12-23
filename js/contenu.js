@@ -2,7 +2,7 @@
 // mots : [español, français, italien]. quiz : [question, bonne réponse, mauvaises…, pourquoi].
 window.ETAPES = [
   { id: 'bebe', nom: 'bébé', sous: 'les premiers sons' },
-  { id: 'nino', nom: 'enfant', sous: 'la maison, l’école, les jeux', bientot: true },
+  { id: 'nino', nom: 'enfant', sous: 'bêtises, secrets et vacances' },
   { id: 'ado', nom: 'jeunesse', sous: 'musique et argot', bientot: true },
   { id: 'encuentro', nom: 'la rencontre', sous: 'disquettes et premiers rendez-vous' },
   { id: 'boda', nom: 'le mariage', sous: 'la famille et la fête', bientot: true },
@@ -57,6 +57,68 @@ window.UNITES = {
       ecoute: ['los juguetes están debajo de la cama', 'cierra la ventana, por favor', 'la mesa está en la cocina'],
       dialogue: [['a', '¿dónde está el osito?', 'où est le nounours ?'], ['b', 'está debajo de la cama.', 'il est sous le lit.'], ['a', '¿y la cobija?', 'et la couverture ?'], ['b', 'no sé. búscala en la cocina.', 'je sais pas. cherche-la à la cuisine.'], ['a', '¿en la cocina?', 'à la cuisine ?'], ['b', 'sí, encima de la mesa.', 'oui, sur la table.']],
       parler: [['¿dónde están mis juguetes?', 'où sont mes jouets ?'], ['la puerta está abierta.', 'la porte est ouverte.'], ['no lo veo.', 'je ne le vois pas.']] },
+  ],
+
+  nino: [
+    { titre: 'quand j’étais petit',
+      lecon: { regle: 'pour raconter l’enfance, on utilise l’imparfait. les verbes en -ar font -aba, les autres font -ía. le « v » italien disparaît : « avevo » devient « tenía ». trois irréguliers seulement : era, iba, veía.',
+        ex: [['parlavo', 'hablaba', 'je parlais'], ['avevo', 'tenía', 'j’avais'], ['ero piccolo', 'era pequeño', 'j’étais petit'], ['andavamo', 'íbamos', 'nous allions']] },
+      quiz: [
+        ['« j’avais un chien » se dit…', 'tenía un perro', 'teneva un perro', 'había un perro', 'había veut dire « il y avait ».'],
+        ['« quand j’étais petit » se dit…', 'cuando era pequeño', 'cuando ero pequeño', 'quando era piccolo', 'era, avec un a, pour je et pour il.'],
+        ['« nous jouions » se dit…', 'jugábamos', 'jugavamos', 'giocábamos', 'verbe en -ar : -ábamos, avec un b.'],
+        ['« nous allions » se dit…', 'íbamos', 'andávamos', 'vamos', 'ir est irrégulier : iba, ibas, iba, íbamos, iban.'],
+        ['« prohibido » veut dire…', 'interdit', 'prévu', 'offert', 'vietato est italien.'],
+      ],
+      mots: [['el perro', 'le chien', 'cane'], ['ladrar', 'aboyer', 'abbaiare'], ['prohibido', 'interdit', 'vietato'], ['el cuarto', 'la chambre', 'camera'], ['pegar', 'coller', 'incollare'], ['robar', 'voler (dérober)', 'rubare'], ['la plata', 'l’argent (les sous)', 'soldi'], ['esconder', 'cacher', 'nascondere']],
+      ecoute: ['cuando era pequeño tenía un cuarto azul', 'mi hermana siempre entraba sin tocar', 'yo escondía mi plata debajo de la cama'],
+      dialogue: [['a', '¿cómo eras de pequeño?', 'tu étais comment, petit ?'], ['b', 'era tranquilo. leía muchos cómics.', 'j’étais calme. je lisais beaucoup de bd.'], ['a', '¿y peleabas con tus hermanos?', 'et tu te disputais avec tes frères et sœurs ?'], ['b', 'claro, todos los días.', 'bien sûr, tous les jours.'], ['a', '¿por qué?', 'pourquoi ?'], ['b', 'porque me robaban la plata.', 'parce qu’ils me volaient mes sous.']],
+      parler: [['cuando era pequeño, leía cómics.', 'quand j’étais petit, je lisais des bd.'], ['no podían entrar en mi cuarto.', 'ils ne pouvaient pas entrer dans ma chambre.'], ['éramos tres hermanos.', 'nous étions trois frères et sœurs.']] },
+
+    { titre: 'mon confident',
+      lecon: { regle: 'l’italien met un article devant le possessif : « il mio coniglio ». l’espagnol, comme le français, n’en met jamais : « mi conejo ». et pour rendre un mot tout mignon, -ino devient -ito.',
+        ex: [['il mio coniglio', 'mi conejo', 'mon lapin'], ['i miei nonni', 'mis abuelos', 'mes grands-parents'], ['la nostra casa', 'nuestra casa', 'notre maison'], ['coniglino', 'conejito', 'petit lapin']] },
+      quiz: [
+        ['« mon lapin » se dit…', 'mi conejo', 'el mi conejo', 'mi coniglio', 'jamais d’article devant mi, tu, su.'],
+        ['« mes grands-parents » se dit…', 'mis abuelos', 'mis nonos', 'los mis abuelos', 'nonni reste en italie.'],
+        ['« un petit lapin » se dit…', 'un conejito', 'un conejino', 'un conillo', '-ito, -ita : à utiliser sans modération.'],
+        ['« no me molestes » veut dire…', 'ne m’embête pas', 'ne me frappe pas', 'ne me mens pas', 'molestar est bien plus doux que « molester ».'],
+        ['« il m’écoutait » se dit…', 'me escuchaba', 'me ascoltaba', 'me sentía', 'sentire (entendre) est italien. sentir, c’est ressentir.'],
+      ],
+      mots: [['el conejo', 'le lapin', 'coniglio'], ['escuchar', 'écouter', 'ascoltare'], ['callarse', 'se taire', 'tacere'], ['molestar', 'embêter', 'disturbare'], ['contar', 'raconter', 'raccontare'], ['la oreja', 'l’oreille', 'orecchio'], ['los abuelos', 'les grands-parents', 'nonni'], ['la zanahoria', 'la carotte', 'carota']],
+      ecoute: ['mi conejo me escuchaba y no decía nada', 'mis abuelos tenían dos perros', 'te cuento un secreto si te callas'],
+      dialogue: [['a', '¿tenías animales?', 'tu avais des animaux ?'], ['b', 'sí, tenía un conejo.', 'oui, j’avais un lapin.'], ['a', '¿y jugabas con él?', 'et tu jouais avec lui ?'], ['b', 'le contaba todos mis secretos.', 'je lui racontais tous mes secrets.'], ['a', '¿y qué te decía?', 'et il te disait quoi ?'], ['b', 'nada. por eso era mi mejor amigo.', 'rien. c’est pour ça que c’était mon meilleur ami.']],
+      parler: [['mi conejo sabía escuchar.', 'mon lapin savait écouter.'], ['déjame en paz, por favor.', 'laisse-moi tranquille, s’il te plaît.'], ['te voy a contar un secreto.', 'je vais te raconter un secret.']] },
+
+    { titre: 'les dimanches',
+      lecon: { regle: 'en espagnol, tous les jours sont masculins, même le dimanche. « la domenica » devient « los domingos » quand c’est une habitude. et « presto » ne veut pas dire tôt : tôt se dit « temprano ».',
+        ex: [['la domenica', 'los domingos', 'le dimanche (chaque)'], ['presto', 'temprano', 'tôt'], ['la macchina', 'el carro', 'la voiture'], ['i genitori', 'los padres', 'les parents']] },
+      quiz: [
+        ['« le dimanche, on se levait tôt » se dit…', 'los domingos nos levantábamos temprano', 'la dominga nos levantábamos presto', 'los domingos nos levantábamos presto', 'jours masculins, et tôt = temprano.'],
+        ['« te presto mi libro » veut dire…', 'je te prête mon livre', 'j’aurai vite mon livre', 'je te donne mon livre', 'presto, c’est « je prête ».'],
+        ['au venezuela, la voiture se dit…', 'el carro', 'la máquina', 'la macchina', 'una máquina est une machine.'],
+        ['un jus de fruits au venezuela…', 'un jugo', 'un suco', 'un juso', 'succo est italien.'],
+        ['« mes parents » se dit…', 'mis padres', 'mis genitores', 'mis parientes', 'faux ami : parientes, c’est toute la famille.'],
+      ],
+      mots: [['el domingo', 'le dimanche', 'domenica'], ['temprano', 'tôt', 'presto'], ['la iglesia', 'l’église', 'chiesa'], ['los padres', 'les parents', 'genitori'], ['el carro', 'la voiture', 'macchina'], ['el jugo', 'le jus', 'succo'], ['el desayuno', 'le petit déjeuner', 'colazione'], ['despertarse', 'se réveiller', 'svegliarsi']],
+      ecoute: ['los domingos nos despertábamos temprano', 'tomábamos un jugo en el carro', 'a veces comíamos una hamburguesa en el camino'],
+      dialogue: [['a', '¿qué hacían los domingos?', 'vous faisiez quoi le dimanche ?'], ['b', 'íbamos a la iglesia, todos juntos.', 'on allait à l’église, tous ensemble.'], ['a', '¿y te despertabas temprano?', 'et tu te réveillais tôt ?'], ['b', 'sí, demasiado temprano.', 'oui, trop tôt.'], ['a', '¿y el desayuno?', 'et le petit déjeuner ?'], ['b', 'un jugo en el carro.', 'un jus dans la voiture.']],
+      parler: [['los domingos íbamos todos juntos.', 'le dimanche, on y allait tous ensemble.'], ['no me gusta despertarme temprano.', 'je n’aime pas me réveiller tôt.'], ['¿paramos a comer algo?', 'on s’arrête manger un truc ?']] },
+
+    { titre: 'jeux et vacances',
+      lecon: { regle: '« giocare » devient « jugar », et le u se change en ue quand il est accentué : juego, juegas, juega, mais jugamos. pour un match, attention : « partita » devient « el partido ». et « onda » devient « ola », comme « hola » sans h.',
+        ex: [['gioco a calcio', 'juego fútbol', 'je joue au foot'], ['la partita', 'el partido', 'le match'], ['vincere', 'ganar', 'gagner'], ['volevo', 'quería', 'je voulais']] },
+      quiz: [
+        ['« je joue au ping-pong » se dit…', 'juego ping-pong', 'gioco ping-pong', 'jugo ping-pong', 'un jugo est un jus. juego, je joue.'],
+        ['« on a gagné le match » se dit…', 'ganamos el partido', 'vincimos la partida', 'guadagnamos el partido', 'ganar le match, et ganar de l’argent aussi.'],
+        ['« je voulais jouer au foot » se dit…', 'quería jugar fútbol', 'volía jugar fútbol', 'quería giocar fútbol', 'querer, quería.'],
+        ['« una ola » est…', 'une vague', 'un salut', 'une heure', 'hola avec h pour dire bonjour. les deux se prononcent pareil.'],
+        ['« el verano » est…', 'l’été', 'le verre', 'le printemps', 'estate est italien.'],
+      ],
+      mots: [['jugar', 'jouer', 'giocare'], ['el partido', 'le match', 'partita'], ['ganar', 'gagner', 'vincere'], ['el verano', 'l’été', 'estate'], ['la ola', 'la vague', 'onda'], ['el cangrejo', 'le crabe', 'granchio'], ['el viento', 'le vent', 'vento'], ['el cómic', 'la bd', 'fumetto']],
+      ecoute: ['en verano siempre íbamos al mar', 'quería jugar fútbol pero no podía', 'el agua estaba fría y había mucho viento'],
+      dialogue: [['a', '¿practicabas algún deporte?', 'tu faisais du sport ?'], ['b', 'sí, jugaba ping-pong.', 'oui, je jouais au ping-pong.'], ['a', '¿y te gustaba?', 'et ça te plaisait ?'], ['b', 'sí, pero yo quería jugar fútbol.', 'oui, mais moi je voulais jouer au foot.'], ['a', '¿y eras bueno?', 'et tu étais bon ?'], ['b', 'te lo demuestro cuando quieras.', 'je te le prouve quand tu veux.']],
+      parler: [['yo quería jugar fútbol.', 'moi, je voulais jouer au foot.'], ['siempre ganaba yo.', 'c’est toujours moi qui gagnais.'], ['el agua estaba helada.', 'l’eau était glacée.']] },
   ],
 
   encuentro: [
