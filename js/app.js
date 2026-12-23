@@ -66,7 +66,8 @@ function etapes(st) {
 }
 const reste = st => etapes(st).filter(e => !S.fait[e.k]);
 const part = st => { const t = etapes(st); return t.length ? 1 - reste(st).length / t.length : 0; };
-const ouvertes = () => E.filter(e => U[e.id]);
+const ouverte = id => !!U[id] || de('escena', id).length > 0; // une étape sans leçons s'ouvre dès qu'elle a une scène
+const ouvertes = () => E.filter(e => ouverte(e.id));
 const actuelle = () => (S.choix && reste(S.choix).length ? S.choix : ouvertes().find(e => reste(e.id).length)?.id) || null;
 const cle = m => m[0] + '|' + m[1];
 function tousMots() { const t = []; for (const st in U) U[st].forEach(u => t.push(...u.mots)); de('mot').forEach(i => t.push([i.data.es, i.data.fr, i.data.it || ''])); for (const c of Object.values(S.chansons)) t.push(...c.mots.map(m => [m[0], m[1], ''])); return t; }
@@ -75,7 +76,7 @@ function nouveauxPerso() { return de('mot').filter(i => !i.stage || S.finies.inc
 function serie() { let n = 0, d = new Date(); if (!S.jours[jour(d)]) d.setDate(d.getDate() - 1); while (S.jours[jour(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
 
 /* ---------- dessins ---------- */
-const dessin = id => `<svg viewBox="0 0 32 32" aria-hidden="true">${window.DIBUJOS[id] || window.DIBUJOS.loro}</svg>`;
+const dessin = id => `<svg viewBox="0 0 32 32" aria-hidden="true">${window.DIBUJOS[id] || window.DIBUJOS.perezoso}</svg>`;
 const HP = `<svg viewBox="0 0 24 24" fill="none" stroke="#24324F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>`;
 const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="#24324F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`;
 
@@ -87,7 +88,7 @@ const mimo = () => MIMOS[Math.floor(Date.now() / 864e5) % MIMOS.length];
 function accueil() {
   arreter(); scrollTo(0, 0);
   if (!S.vues.bienvenue && R.bienvenida) {
-    app.innerHTML = `<div class="pile" style="padding-top:12vh"><div style="width:130px">${dessin('loro')}</div><h1>${esc(saludo())}.</h1><p style="font-size:1.2rem">${esc(nom(R.bienvenida))}</p><button class="btn" id="go">nacer</button><p class="gris petit">${esc(R.ella || 'ta prof')} suit tes progrès 👀 : tes jours, tes minutes, tes erreurs et ce que tu écris sur les chansons. pas ta voix, elle reste sur ton téléphone.</p></div>`;
+    app.innerHTML = `<div class="pile" style="padding-top:12vh"><div style="width:130px">${dessin('perezoso')}</div><h1>${esc(saludo())}.</h1><p style="font-size:1.2rem">${esc(nom(R.bienvenida))}</p><button class="btn" id="go">nacer</button><p class="gris petit">${esc(R.ella || 'ta prof')} suit tes progrès 👀 : tes jours, tes minutes, tes erreurs et ce que tu écris sur les chansons. pas ta voix, elle reste sur ton téléphone.</p></div>`;
     $('#go').onclick = () => { S.vues.bienvenue = 1; sauver(); accueil(); }; return;
   }
   const ici = actuelle(), n = serie(), H = 122, haut = E.length * H;
@@ -101,7 +102,7 @@ function accueil() {
   ${mi ? `<section class="bloc mission"><h3>mission à deux de la semaine</h3><p>${esc(nom(mi.data.texte))}</p><label><input type="checkbox" id="mi" ${S.missions[mk] ? 'checked' : ''}> mission accomplie</label></section>` : ''}
   ${blocChanson()}
   <section class="chemin" style="height:${haut}px" aria-label="ta vie en espagnol"><svg viewBox="0 0 100 ${haut}" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="#FCDDD0" stroke-width="14" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
-  ${E.map((e, i) => { const ok = U[e.id], f = ok && !reste(e.id).length, pc = ok ? Math.round(part(e.id) * 100) : 0; return `<button class="pas ${i % 2 ? 'd' : 'g'} ${!ok ? 'tard' : f ? 'fini' : e.id === ici ? 'ici' : ''}" style="top:${i * H + H / 2}px" data-st="${e.id}" ${ok ? '' : 'disabled'}><i class="rond">${dessin(e.id)}</i><span><b>${e.nom}</b><small>${!ok ? 'bientôt' : f ? 'vécu' : pc ? pc + ' %' : e.sous}</small></span></button>`; }).join('')}</section>
+  ${E.map((e, i) => { const ok = ouverte(e.id), f = ok && !reste(e.id).length, pc = ok ? Math.round(part(e.id) * 100) : 0; return `<button class="pas ${i % 2 ? 'd' : 'g'} ${!ok ? 'tard' : f ? 'fini' : e.id === ici ? 'ici' : ''}" style="top:${i * H + H / 2}px" data-st="${e.id}" ${ok ? '' : 'disabled'}><i class="rond">${dessin(e.id)}</i><span><b>${e.nom}</b><small>${!ok ? 'bientôt' : f ? 'vécu' : pc ? pc + ' %' : e.sous}</small></span></button>`; }).join('')}</section>
   ${su.length || fermees.length ? `<section class="pile"><h2>tes surprises</h2><div class="surp">${su.map(s => `<button data-su="${s.id}">${esc(nom(s.data.titre || 'surprise'))}</button>`).join('')}${fermees.map(f => `<div>${f.apres && !S.finies.includes(f.apres) ? 'fermée. finis « ' + esc(E.find(e => e.id === f.apres)?.nom || '') + ' ».' : 'fermée. patience…'}</div>`).join('')}</div></section>` : ''}
   <p class="gris petit" style="margin-top:26px">${apercu ? 'aperçu : rien n’est enregistré.' : esc(R.ella || 'ta prof') + ' suit tes progrès 👀'}</p>`;
   app.querySelectorAll('[data-min]').forEach(b => b.onclick = () => seance(+b.dataset.min));
@@ -114,7 +115,7 @@ function ficheEtape(st) {
   const e = E.find(x => x.id === st), sc = de('escena', st).filter(s => S.fait['s' + s.id]);
   scrollTo(0, 0);
   app.innerHTML = `<div class="barre"><button id="x" aria-label="retour">←</button></div><div class="pile"><div style="width:96px">${dessin(st)}</div><h1>${e.nom}</h1><p class="gris">${e.sous}</p>
-  ${U[st].map((u, i) => `<div class="bloc"><h3>${i + 1}. ${esc(u.titre)}</h3><p class="gris petit">${S.fait[st + i + 'p'] ? 'fait' : u.mots.length + ' mots, un dialogue, un piège italien'}</p>${S.fait[st + i + 'l'] ? `<button class="petit" data-l="${i}" style="text-decoration:underline;padding:8px 0;min-height:44px">relire la leçon</button>` : ''}</div>`).join('')}
+  ${(U[st] || []).map((u, i) => `<div class="bloc"><h3>${i + 1}. ${esc(u.titre)}</h3><p class="gris petit">${S.fait[st + i + 'p'] ? 'fait' : u.mots.length + ' mots, un dialogue, un piège italien'}</p>${S.fait[st + i + 'l'] ? `<button class="petit" data-l="${i}" style="text-decoration:underline;padding:8px 0;min-height:44px">relire la leçon</button>` : ''}</div>`).join('')}
   ${reste(st).length ? `<button class="btn" id="ch">${actuelle() === st ? 'c’est ici que tu en es' : 'continuer par cette étape'}</button>` : '<p class="verdict ok">étape vécue. les mots reviennent dans tes révisions.</p>'}
   ${sc.length ? `<h2>relire l’histoire</h2>${sc.map(s => `<button class="btn clair" data-sc="${s.id}">${esc(nom(s.data.titre))}</button>`).join('')}` : ''}</div>`;
   $('#x').onclick = accueil; if ($('#ch')) $('#ch').onclick = () => { S.choix = st; sauver(); accueil(); };
@@ -194,12 +195,13 @@ let file = [], idx = 0, total = 0, libre = null, minutes = 0, bilan = null;
 function seance(min) {
   libre = null; minutes = min; bilan = { bon: 0, faux: 0, it: [], fini: null }; const st = actuelle(); let t = min; file = [];
   const rev = aRevoir().slice(0, min === 5 ? 6 : min === 15 ? 14 : 28), perso = nouveauxPerso().slice(0, min === 5 ? 1 : 3);
-  const cartes = [...rev, ...perso]; if (cartes.length) { file.push({ type: 'cartes', liste: cartes }); t -= cartes.length * .2; }
+  const cartes = rev; if (cartes.length) { file.push({ type: 'cartes', liste: cartes }); t -= cartes.length * .2; } t -= perso.length * .3;
   // l'étape choisie d'abord ; s'il reste du temps, la suivante. les pas restent dans l'ordre.
   let suite = st ? reste(st).map(e => ({ ...e, st })) : [];
   if (st) for (const e of ouvertes()) if (e.id !== st) suite.push(...reste(e.id).map(x => ({ ...x, st: e.id })));
   for (const e of suite) { if (t < e.min * .6 && file.some(f => f.k)) break; file.push(e); t -= e.min; }
   if (!file.length || (!st && file.length < 2)) { const m = melange(tousMots().filter(x => S.cartes[cle(x)])).slice(0, min); if (m.length && !cartes.length) file.push({ type: 'cartes', liste: m }); }
+  if (perso.length) { const i = file.at(-1)?.type === 'parler' ? file.length - 1 : file.length; file.splice(i, 0, { type: 'mots', u: { mots: perso } }); } // ses mots perso, présentés puis demandés, après l'histoire
   if (file.at(-1)?.type !== 'parler') { // on finit toujours par parler
     const connus = []; for (const s in U) U[s].forEach((u, i) => { if (S.fait[s + i + 'l'] || file.some(f => f.u === u)) connus.push(...u.parler); });
     if (connus.length) file.push({ type: 'parler', u: { parler: melange(connus).slice(0, min === 5 ? 1 : 2) } });
@@ -317,7 +319,7 @@ const ECR = {
 };
 async function fin() {
   noter(minutes); const f = bilan.fini, avant = de('surprise').length;
-  app.innerHTML = `<div class="pile" style="padding-top:8vh"><div style="width:110px">${dessin(f || 'loro')}</div><h1>${f ? 'étape vécue : ' + E.find(e => e.id === f).nom : 'listo.'}</h1><p>${minutes} minutes, ${bilan.bon} bonne${bilan.bon > 1 ? 's' : ''} réponse${bilan.bon > 1 ? 's' : ''}. ${serie()} jour${serie() > 1 ? 's' : ''} de suite.</p>${bilan.it.length ? `<div class="bloc"><h3>l’italien est passé par là</h3>${bilan.it.map(m => `<p>${esc(m[2])} → <b>${esc(m[0])}</b></p>`).join('')}</div>` : ''}<div id="nv"></div><button class="btn" id="go">retour à ma vie</button></div>`;
+  app.innerHTML = `<div class="pile" style="padding-top:8vh"><div style="width:110px">${dessin(f || 'perezoso')}</div><h1>${f ? 'étape vécue : ' + E.find(e => e.id === f).nom : 'listo.'}</h1><p>${minutes} minutes, ${bilan.bon} bonne${bilan.bon > 1 ? 's' : ''} réponse${bilan.bon > 1 ? 's' : ''}. ${serie()} jour${serie() > 1 ? 's' : ''} de suite.</p>${bilan.it.length ? `<div class="bloc"><h3>l’italien est passé par là</h3>${bilan.it.map(m => `<p>${esc(m[2])} → <b>${esc(m[0])}</b></p>`).join('')}</div>` : ''}<div id="nv"></div><button class="btn" id="go">retour à ma vie</button></div>`;
   $('#go').onclick = accueil; await sauver(true);
   if (!apercu && !demo) try { const d = await rpc('vida_abrir', { p_code: code }); if (d) { poser(d); ecrire('vida.copie', { reglages: d.reglages, contenu: d.contenu, fermees: d.fermees }); if (de('surprise').length > avant && $('#nv')) $('#nv').innerHTML = '<p class="verdict ok"><b>une surprise s’est ouverte.</b>elle t’attend sur l’accueil.</p>'; } } catch {}
 }

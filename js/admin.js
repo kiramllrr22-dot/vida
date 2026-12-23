@@ -12,7 +12,9 @@ const lien = () => new URL('./', location.href).href.split('#')[0] + '#c=' + reg
 async function demarrer() {
   const { data } = await db.auth.getSession(); if (!data.session) return login();
   const a = await db.rpc('is_admin'); if (a.error) return login('la base ne répond pas. vérifie ta connexion internet.'); if (!a.data) { await db.auth.signOut(); return login('ce compte n’est pas admin.'); }
-  if (await charger()) dessiner();
+  if (!await charger()) return;
+  if (/^joyeux noël\. voici ta deuxième vie/.test(reg.data.bienvenida || '')) { const d = { ...reg.data, bienvenida: 'joyeux noël, mon amour. cette histoire, c’est la tienne, en espagnol. tu nais, tu grandis, tu me rencontres, et on part ensemble au panama. ¿listo?' }, r = await db.from('vida_reglages').update({ data: d }).eq('id', 1); if (!r.error) reg.data = d; }
+  dessiner();
 }
 function login(m) {
   app.innerHTML = `<form class="pile" style="max-width:420px"><h1>les coulisses</h1><p class="gris">la même connexion que pour l’admin de ton autre site.</p>${m ? `<p class="verdict">${esc(m)}</p>` : ''}<label>e-mail<input type="email" name="e" autocomplete="username" required></label><label>mot de passe<input type="password" name="p" autocomplete="current-password" required></label><button class="btn">entrer</button></form>`;
@@ -23,13 +25,13 @@ async function charger() {
   if (a.error || b.error || c.error || !a.data) { app.innerHTML = `<div class="pile"><h1>presque.</h1><p>les tables n’existent pas encore : lance le fichier vida-base.sql dans supabase, puis recharge cette page.</p><p class="gris petit">${esc((a.error || b.error || c.error || {}).message)}</p></div>`; return false; }
   reg = a.data; items = b.data; prog = c.data || {}; return true;
 }
-const O = { progres: 'progression', escena: 'histoire', surprise: 'surprises', mot: 'mots', mision: 'missions', chansons: 'chansons', reglages: 'réglages et lien' };
+const O = { progres: 'progression', escena: 'histoire', surprise: 'surprises', mot: 'mots', mision: 'missions', chansons: 'chansons', coller: 'écrire avec claude', reglages: 'réglages et lien' };
 function dessiner() {
   app.innerHTML = `<div class="rang" style="justify-content:space-between"><h1>les coulisses</h1><div class="rang"><button class="btn clair" id="ap" style="width:auto">aperçu</button><button id="out" class="gris" style="min-height:44px">sortir</button></div></div><nav class="onglets">${Object.entries(O).map(([k, v]) => `<button data-o="${k}" class="${k === onglet ? 'on' : ''}">${v}</button>`).join('')}</nav><section id="z" class="pile"></section>`;
   app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { onglet = b.dataset.o; dessiner(); });
   $('#out').onclick = async () => { await db.auth.signOut(); localStorage.removeItem('vida.apercu'); login(); };
   $('#ap').onclick = () => { localStorage.setItem('vida.apercu', JSON.stringify({ reglages: reg.data, contenu: items })); window.open('./#apercu', '_blank'); };
-  onglet === 'progres' ? progres() : onglet === 'chansons' ? chansons() : onglet === 'reglages' ? reglages() : liste(onglet);
+  onglet === 'progres' ? progres() : onglet === 'chansons' ? chansons() : onglet === 'coller' ? coller() : onglet === 'reglages' ? reglages() : liste(onglet);
 }
 function progres() {
   const s = prog.state || {}, J = s.jours || {}, C = s.cartes || {}, tot = Object.values(J).reduce((a, b) => a + b, 0), z = $('#z');
@@ -41,7 +43,7 @@ function progres() {
   z.innerHTML = `<p class="gris">dernière activité : ${new Date(s.t).toLocaleString('fr-CH', { dateStyle: 'long', timeStyle: 'short' })}</p>
   <div class="chiffres"><div><b>${Object.keys(J).length}</b>jours pratiqués</div><div><b>${tot}</b>minutes</div><div><b>${su}</b>mots bien ancrés, sur ${Object.keys(C).length} vus</div><div><b>${Object.keys(s.missions || {}).length}</b>missions faites</div><div><b>${Object.keys(s.chansons || {}).length}</b>chansons racontées</div></div>
   <div class="bloc"><h3>minutes, 14 derniers jours</h3><div class="jours">${js.map(([d, m]) => `<div>${m || ''}<i style="height:${m / max * 70}%"></i>${d}</div>`).join('')}</div></div>
-  <div class="bloc"><h3>étapes</h3>${E.filter(e => U[e.id]).map(e => { const n = U[e.id].length, f = U[e.id].filter((_, i) => s.fait?.[e.id + i + 'p']).length; return `<p>${e.nom} : ${(s.finies || []).includes(e.id) ? 'terminée' : f + ' chapitre' + (f > 1 ? 's' : '') + ' sur ' + n}</p>`; }).join('')}</div>
+  <div class="bloc"><h3>étapes</h3>${E.filter(e => U[e.id] || items.some(i => i.kind === 'escena' && i.stage === e.id)).map(e => { if (!U[e.id]) return `<p>${e.nom} : ${(s.finies || []).includes(e.id) ? 'terminée' : 'en cours ou à venir'}</p>`; const n = U[e.id].length, f = U[e.id].filter((_, i) => s.fait?.[e.id + i + 'p']).length; return `<p>${e.nom} : ${(s.finies || []).includes(e.id) ? 'terminée' : f + ' chapitre' + (f > 1 ? 's' : '') + ' sur ' + n}</p>`; }).join('')}</div>
   <div class="bloc"><h3>quand l’italien s’invite</h3>${top(s.conf || {}, ([k, n]) => `<p>${esc(it[k] || '?')} au lieu de <b>${esc(k.split('|')[0])}</b> <span class="etiq">${n} fois</span></p>`) || '<p class="gris">aucune confusion pour l’instant.</p>'}</div>
   <div class="bloc"><h3>les mots qu’il rate le plus</h3>${top(rates, ([k, n]) => `<p><b>${esc(k.split('|')[0])}</b>, ${esc(k.split('|')[1])} <span class="etiq">${n} fois</span></p>`) || '<p class="gris">aucun.</p>'}</div>`;
 }
@@ -62,13 +64,13 @@ function resume(i) {
 }
 function liste(k) {
   const z = $('#z'), l = items.filter(i => i.kind === k), it = i => `<div class="item"><div>${resume(i)}</div>${k !== 'surprise' && k !== 'mot' ? `<button data-h="${i.id}" aria-label="monter">↑</button>` : ''}<button data-m="${i.id}">modifier</button><button class="suppr" data-s="${i.id}" aria-label="supprimer">×</button></div>`;
-  z.innerHTML = `<p class="gris">${AIDE[k]}</p><button class="btn" id="n">${NEUF[k]}</button>` + (k === 'escena' ? E.filter(e => U[e.id]).map(e => `<h2>${e.nom}</h2>${l.filter(i => i.stage === e.id).map(it).join('')}`).join('') : l.map(it).join('') || '<p class="gris">rien pour l’instant.</p>');
+  z.innerHTML = `<p class="gris">${AIDE[k]}</p><button class="btn" id="n">${NEUF[k]}</button>` + (k === 'escena' ? E.map(e => `<h2>${e.nom}</h2>${l.filter(i => i.stage === e.id).map(it).join('') || '<p class="gris petit">pas encore de scène. l’étape s’ouvrira dès la première.</p>'}`).join('') : l.map(it).join('') || '<p class="gris">rien pour l’instant.</p>');
   $('#n').onclick = () => fiche(k); z.querySelectorAll('[data-m]').forEach(b => b.onclick = () => fiche(k, items.find(i => i.id === b.dataset.m)));
   z.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => { if (!b.dataset.sur) { b.dataset.sur = 1; b.textContent = 'supprimer ?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sur; b.textContent = '×'; } }, 3500); return; } await faire(db.from('vida_contenu').delete().eq('id', b.dataset.s), 'supprimé'); });
   z.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { const i = items.find(x => x.id === b.dataset.h), g = l.filter(x => x.stage === i.stage), n = g.indexOf(i); if (!n) return; g.splice(n, 1); g.splice(n - 1, 0, i); for (const [p, x] of g.entries()) if (x.pos !== p) { const r = await db.from('vida_contenu').update({ pos: p }).eq('id', x.id); if (r.error) return toast('pas enregistré : ' + r.error.message); } await faire(Promise.resolve({}), 'déplacé'); });
 }
 async function faire(p, t) { const r = await p; if (r.error) { toast('pas enregistré : ' + r.error.message); return false; } if (await charger()) dessiner(); toast(t); return true; }
-const opts = (v, vide) => `<option value="">${vide}</option>` + E.filter(e => U[e.id]).map(e => `<option value="${e.id}" ${v === e.id ? 'selected' : ''}>${e.nom}</option>`).join('');
+const opts = (v, vide) => `<option value="">${vide}</option>` + E.map(e => `<option value="${e.id}" ${v === e.id ? 'selected' : ''}>${e.nom}</option>`).join('');
 const lireF = f => new Promise((o, n) => { const r = new FileReader(); r.onload = () => o(r.result); r.onerror = () => n(new Error('fichier illisible')); r.readAsDataURL(f); });
 async function media(f) {
   if (f.type.startsWith('audio/') || /\.(m4a|mp3|wav|aac)$/i.test(f.name || '')) { if (f.size > 5e6) throw new Error('ce vocal est trop long (5 mo maximum, environ 5 minutes).'); const u = await lireF(f); return ['audio', u.startsWith('data:audio/') ? u : u.replace(/^data:[^;,]*/, 'data:audio/mp4')]; }
@@ -104,6 +106,93 @@ function fiche(k, i) {
     if (!i) o.pos = Math.max(-1, ...items.filter(x => x.kind === k && x.stage === (o.stage ?? null)).map(x => x.pos)) + 1;
     const b = f.querySelector('.btn'); b.disabled = true; b.textContent = 'un moment…';
     if (!await faire(i ? db.from('vida_contenu').update(o).eq('id', i.id) : db.from('vida_contenu').insert(o), 'enregistré') && b.isConnected) { b.disabled = false; b.textContent = 'enregistrer'; }
+  };
+}
+/* ---------- écrire avec claude ---------- */
+const brut = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+const etape = t => { const b = brut(t); return E.find(e => brut(e.nom) === b || e.id === b)?.id; };
+function promptTexte() {
+  const d = reg.data, sc = items.filter(i => i.kind === 'escena'), qui = [...new Set(sc.flatMap(i => (i.data.lignes || []).map(l => l[0])))].filter(q => q && !q.startsWith('{'));
+  const ex = sc.find(i => i.stage === 'nino') || sc[0], ligne = l => `${l[0] || 'narrador'} | ${l[1]} | ${l[2]}`;
+  return `tu écris avec moi l’histoire d’une petite application qui apprend l’espagnol à mon amoureux. il traverse sa propre vie, de bébé à petit vieux, et chaque scène vient de nos vrais souvenirs. moi, je te raconte des anecdotes en français, en vrac. toi, tu en fais des scènes.
+
+les personnes
+- {el}, c’est lui (${d.el}). {ella}, c’est moi (${d.ella}). écris toujours {el} et {ella} avec les accolades, l’application met les prénoms.
+- déjà dans l’histoire : ${qui.join(', ') || 'personne d’autre'}.
+
+son niveau
+- il est francophone, il comprend bien l’espagnol mais le parle peu, et il le mélange avec l’italien.
+
+l’espagnol
+- espagnol du venezuela, naturel et parlé : ustedes et jamais vosotros, carro, jugo, plata, cuarto, celular, chévere, chamo, pana, un ratico, morochos pour des jumeaux. jamais de mots d’espagne (coche, zumo, móvil, vale, coger, guay). pas de grossièretés.
+- phrases courtes, 12 mots au maximum, grammaire irréprochable, accents et ¿ ? ¡ ! compris.
+- la traduction est en français naturel, pas mot à mot.
+
+le ton
+- drôle et complice, avec un vrai moment tendre de temps en temps. pas de morale, pas de clichés.
+- une scène fait 5 à 9 lignes et se termine par une chute.
+- quand c’est possible, glisse un piège entre l’italien et l’espagnol (salir et salire, burro, largo, guardar…), mais seulement s’il est exact.
+- n’invente pas de faits importants sur nos vies. s’il te manque un détail qui change l’histoire, pose-moi une seule question avant d’écrire.
+
+les étapes (utilise exactement ces noms) : ${E.map(e => e.nom).join(', ')}.
+scènes qui existent déjà : ${sc.map(i => `${i.data.titre} (${nomE(i.stage)})`).join(', ')}. si je te demande d’en modifier une, garde exactement son titre : elle sera remplacée.
+
+ta réponse
+- quand tu écris, réponds uniquement avec un bloc de code dans ce format, sans rien avant ni après. tout en minuscules.
+- une ligne par phrase : qui | espagnol | français. le narrateur s’appelle narrador. n’utilise jamais le signe | à l’intérieur d’une phrase.
+- après chaque scène, ajoute 3 à 6 mots utiles tirés de la scène, avec l’article pour les noms : espagnol | français | italien.
+- une mission est un petit défi à faire à deux dans la vraie vie, écrit en français et adressé à lui. ajoutes-en une seulement si je le demande.
+
+exemple du format :
+\`\`\`
+### escena | ${ex ? nomE(ex.stage) : 'enfant'}
+titulo: ${ex ? ex.data.titre : 'el secreto'}
+${ex ? ex.data.lignes.slice(0, 5).map(ligne).join('\n') : 'narrador | es de noche. | il fait nuit.'}
+
+### palabras | ${ex ? nomE(ex.stage) : 'enfant'}
+el perro | le chien | cane
+la puerta | la porte | porta
+
+### mision
+raconte ta journée à {ella} en cinq phrases, en espagnol.
+\`\`\`
+
+pour commencer, dis-moi juste « cuéntame » et attends mon anecdote.`;
+}
+function analyser(txt) {
+  const out = [], err = []; let b = null; const fin = () => { if (!b) return; if (b.k === 'escena' && (!b.titre || !b.lignes.length)) err.push(`ligne ${b.n} : cette scène n’a pas de titre ou pas de phrases`); else if (b.k === 'mision' && !b.texte) err.push(`ligne ${b.n} : cette mission est vide`); else out.push(b); b = null; };
+  txt.split('\n').forEach((l0, i) => {
+    const l = l0.replace(/\*\*/g, '').trim(), n = i + 1; if (!l || l.startsWith('```') || /^[-|: ]+$/.test(l)) return;
+    const h = l.match(/^#+\s*(escena|palabras|misi[oó]n)\s*(?:\|\s*(.*))?$/i);
+    if (h) { fin(); const k = brut(h[1]), st = h[2] ? etape(h[2]) : null; if (k !== 'mision' && !st) { err.push(`ligne ${n} : je ne connais pas l’étape « ${h[2] || ''} »`); b = null; return; } b = { k, st, n, lignes: [], mots: [], texte: '' }; return; }
+    if (!b) return; const p = l.split('|').map(x => x.trim()); if (p.length > 3 && p.at(-1) === '') p.pop(); if (p.length > 3 && p[0] === '') p.shift();
+    if (b.k === 'mision') { b.texte = (b.texte + ' ' + l).trim(); return; }
+    if (b.k === 'escena') { const t = l.match(/^t[ií]tulo\s*:\s*(.+)$/i); if (t) { b.titre = t[1].toLowerCase(); return; } if (p.length !== 3 || !p[1] || !p[2]) { err.push(`ligne ${n} : il faut « qui | espagnol | français »`); return; } b.lignes.push([/^narr?ad/i.test(p[0]) ? '' : p[0].toLowerCase(), p[1].toLowerCase(), p[2].toLowerCase()]); return; }
+    if (p.length < 2 || !p[0] || !p[1]) { err.push(`ligne ${n} : il faut « espagnol | français | italien »`); return; } b.mots.push({ es: p[0].toLowerCase(), fr: p[1].toLowerCase(), it: (p[2] || '').toLowerCase() });
+  }); fin();
+  const neuf = [], maj = [], dit = []; let deja = 0; const pos = {}, suiv = (k, st) => { const c = k + st; pos[c] = c in pos ? pos[c] + 1 : Math.max(-1, ...items.filter(x => x.kind === k && x.stage === st).map(x => x.pos)) + 1; return pos[c]; };
+  const connus = new Set([...items.filter(x => x.kind === 'mot').map(x => x.data.es), ...Object.values(U).flat().flatMap(u => u.mots.map(m => m[0]))]);
+  out.forEach(o => {
+    if (o.k === 'escena') { const data = { titre: o.titre, lignes: o.lignes }, v = items.find(x => x.kind === 'escena' && x.stage === o.st && x.data.titre.toLowerCase() === o.titre); v ? maj.push({ id: v.id, data }) : neuf.push({ kind: 'escena', stage: o.st, pos: suiv('escena', o.st), data }); dit.push(`<div class="bloc"><h3>${esc(o.titre)}</h3><p class="gris petit">${nomE(o.st)}, ${v ? 'remplace la scène du même nom' : 'nouvelle scène'}</p>${o.lignes.map(l => `<p>${l[0] ? `<b>${esc(l[0])}</b> : ` : ''}${esc(l[1])}<br><span class="gris petit">${esc(l[2])}</span></p>`).join('')}</div>`); }
+    if (o.k === 'palabras') { const m = o.mots.filter(x => !connus.has(x.es) && connus.add(x.es)); deja += o.mots.length - m.length; m.forEach(x => neuf.push({ kind: 'mot', stage: o.st, pos: suiv('mot', o.st), data: x })); if (m.length) dit.push(`<div class="bloc"><h3>mots, ${nomE(o.st)}</h3>${m.map(x => `<p><b>${esc(x.es)}</b> : ${esc(x.fr)}${x.it ? ` <span class="gris petit">(${esc(x.it)})</span>` : ''}</p>`).join('')}</div>`); }
+    if (o.k === 'mision' && !items.some(x => x.kind === 'mision' && x.data.texte === o.texte)) { neuf.push({ kind: 'mision', stage: null, pos: suiv('mision', null), data: { texte: o.texte } }); dit.push(`<div class="bloc"><h3>mission</h3><p>${esc(o.texte)}</p></div>`); }
+  });
+  return { neuf, maj, dit, err, deja };
+}
+function coller() {
+  const z = $('#z');
+  z.innerHTML = `<div class="bloc pile"><h2>1. le prompt</h2><p>colle-le dans une nouvelle conversation claude, puis raconte ton anecdote. il connaît déjà vos prénoms et les scènes existantes.</p><button class="btn" id="cp">copier le prompt</button><details><summary>le lire</summary><p class="large petit" id="pt" style="text-transform:none">${esc(promptTexte())}</p></details></div>
+  <div class="bloc pile"><h2>2. sa réponse</h2><form class="pile"><label>colle ici toute la réponse<textarea name="t" required style="text-transform:none"></textarea></label><button class="btn">vérifier</button></form></div><div id="vu" class="pile"></div>`;
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(promptTexte()); toast('prompt copié'); } catch { z.querySelector('details').open = true; toast('copie-le à la main dans « le lire »'); } };
+  $('form').onsubmit = e => {
+    e.preventDefault(); const r = analyser(e.target.t.value), n = r.neuf.length + r.maj.length, v = $('#vu');
+    v.innerHTML = (r.err.length ? `<div class="verdict"><b>à corriger avant d’ajouter</b>${r.err.map(esc).join('<br>')}</div>` : '') + (!n && !r.err.length ? '<p class="verdict">je n’ai rien trouvé de nouveau. copie bien toute la réponse, avec les lignes qui commencent par ###.</p>' : '') + r.dit.join('') + (r.deja ? `<p class="gris petit">${r.deja} mot${r.deja > 1 ? 's' : ''} déjà dans l’app, ignoré${r.deja > 1 ? 's' : ''}.</p>` : '') + (n && !r.err.length ? '<button class="btn" id="ok">3. ajouter à l’app</button>' : '');
+    v.scrollIntoView({ behavior: 'smooth' });
+    if ($('#ok')) $('#ok').onclick = async ev => {
+      ev.target.disabled = true; if (r.neuf.length) { const a = await db.from('vida_contenu').insert(r.neuf); if (a.error) { ev.target.disabled = false; return toast('pas enregistré : ' + a.error.message); } r.neuf = []; }
+      while (r.maj.length) { const m = r.maj[0], a = await db.from('vida_contenu').update({ data: m.data }).eq('id', m.id); if (a.error) { ev.target.disabled = false; return toast('pas tout enregistré, réessaie : ' + a.error.message); } r.maj.shift(); }
+      await charger(); onglet = 'escena'; dessiner(); toast('ajouté à l’histoire');
+    };
   };
 }
 // les chansons et tes réponses vivent dans les réglages : on relit toujours la dernière version avant d'écrire.

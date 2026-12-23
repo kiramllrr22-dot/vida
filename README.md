@@ -1,3 +1,3 @@
 # vida
 
-apprendre l’espagnol en vivant une deuxième vie.
+apprendre l’espagnol à travers une histoire de vie.
