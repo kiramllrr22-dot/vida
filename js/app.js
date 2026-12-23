@@ -12,7 +12,7 @@ const toast = t => { $('.toast')?.remove(); const d = document.createElement('di
 const apercu = location.hash.startsWith('#apercu'), demo = !!window.VIDA_DEMO;
 let code = (location.hash.match(/c=([\w-]+)/) || [])[1] || lire('vida.code') || '';
 let R = {}, items = [], fermees = [], S = neuf();
-function neuf() { return { t: 0, debut: jour(), jours: {}, fait: {}, finies: [], cartes: {}, conf: {}, missions: {}, vues: {}, chansons: {} }; }
+function neuf() { return { t: 0, debut: jour(), jours: {}, fait: {}, finies: [], cartes: {}, conf: {}, missions: {}, vues: {}, chansons: {}, glanes: [] }; }
 async function rpc(nom, corps) {
   const r = await fetch(cfg.url + '/rest/v1/rpc/' + nom, { method: 'POST', headers: { apikey: cfg.cle, 'content-type': 'application/json' }, body: JSON.stringify(corps) });
   if (!r.ok) throw new Error('http ' + r.status); return r.json();
@@ -70,7 +70,7 @@ const ouverte = id => !!U[id] || de('escena', id).length > 0; // une étape sans
 const ouvertes = () => E.filter(e => ouverte(e.id));
 const actuelle = () => (S.choix && reste(S.choix).length ? S.choix : ouvertes().find(e => reste(e.id).length)?.id) || null;
 const cle = m => m[0] + '|' + m[1];
-function tousMots() { const t = []; for (const st in U) U[st].forEach(u => t.push(...u.mots)); de('mot').forEach(i => t.push([i.data.es, i.data.fr, i.data.it || ''])); for (const c of Object.values(S.chansons)) t.push(...c.mots.map(m => [m[0], m[1], ''])); return t; }
+function tousMots() { const t = []; for (const st in U) U[st].forEach(u => t.push(...u.mots)); de('mot').forEach(i => t.push([i.data.es, i.data.fr, i.data.it || ''])); for (const c of Object.values(S.chansons)) t.push(...c.mots.map(m => [m[0], m[1], ''])); t.push(...S.glanes); return t; }
 function aRevoir() { const j = jour(), t = tousMots(); return melange(t.filter(m => S.cartes[cle(m)] && S.cartes[cle(m)].du <= j)); }
 function nouveauxPerso() { return de('mot').filter(i => !i.stage || S.finies.includes(i.stage) || i.stage === actuelle()).map(i => [i.data.es, i.data.fr, i.data.it || '']).filter(m => !S.cartes[cle(m)]); }
 function serie() { let n = 0, d = new Date(); if (!S.jours[jour(d)]) d.setDate(d.getDate() - 1); while (S.jours[jour(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
@@ -99,7 +99,7 @@ function accueil() {
   const su = de('surprise');
   app.innerHTML = `<header class="tete"><div><h1>${esc(saludo())}.</h1><p class="gris">${esc(mimo())}</p>${compte ? `<p class="etiq">${esc(compte)}</p>` : ''}</div><p class="serie"><b>${n}</b><span class="petit">jour${n > 1 ? 's' : ''} de suite</span></p></header>
   <section class="temps"><h2>${S.jours[jour()] ? 'encore un peu ?' : 'tu as combien de temps ?'}</h2><div class="rang">${[5, 15, 30].map(m => `<button data-min="${m}">${m}<small>minutes</small></button>`).join('')}</div></section>
-  ${mi ? `<section class="bloc mission"><h3>mission à deux de la semaine</h3><p>${esc(nom(mi.data.texte))}</p><label><input type="checkbox" id="mi" ${S.missions[mk] ? 'checked' : ''}> mission accomplie</label></section>` : ''}
+  ${mi ? `<section class="bloc mission"><h3>mission à deux de la semaine</h3><p class="cliq" lang="es">${cliquable(nom(mi.data.texte))}</p><div id="glo" role="status"></div>${mi.data.fr ? '<button class="lien petit" id="tr">tout traduire</button>' : ''}<label><input type="checkbox" id="mi" ${S.missions[mk] ? 'checked' : ''}> mission accomplie</label></section>` : ''}
   ${blocChanson()}
   <section class="chemin" style="height:${haut}px" aria-label="ta vie en espagnol"><svg viewBox="0 0 100 ${haut}" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="#FCDDD0" stroke-width="14" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
   ${E.map((e, i) => { const ok = ouverte(e.id), f = ok && !reste(e.id).length, pc = ok ? Math.round(part(e.id) * 100) : 0; return `<button class="pas ${i % 2 ? 'd' : 'g'} ${!ok ? 'tard' : f ? 'fini' : e.id === ici ? 'ici' : ''}" style="top:${i * H + H / 2}px" data-st="${e.id}" ${ok ? '' : 'disabled'}><i class="rond">${dessin(e.id)}</i><span><b>${e.nom}</b><small>${!ok ? 'bientôt' : f ? 'vécu' : pc ? pc + ' %' : e.sous}</small></span></button>`; }).join('')}</section>
@@ -109,6 +109,7 @@ function accueil() {
   app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => ficheEtape(b.dataset.st));
   app.querySelectorAll('[data-su]').forEach(b => b.onclick = () => surprise(b.dataset.su));
   if ($('#ch')) $('#ch').onclick = chanson; if ($('#chl')) $('#chl').onclick = carnet;
+  if (mi) brancherMots(mi);
   if (mi) $('#mi').onchange = e => { if (e.target.checked) S.missions[mk] = jour(); else delete S.missions[mk]; sauver(); };
 }
 function ficheEtape(st) {
@@ -123,6 +124,20 @@ function ficheEtape(st) {
   app.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => seul({ type: 'scene', sc: items.find(i => i.id === b.dataset.sc) }));
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => seul({ type: 'lecon', u: U[st][b.dataset.l] }));
 }
+/* ---------- mots cliquables ---------- */
+const cliquable = t => t.split(/([\p{L}\p{M}]+)/u).map((x, i) => i % 2 ? `<button>${esc(x)}</button>` : esc(x)).join('');
+function brancherMots(mi) {
+  const g = Object.fromEntries((mi.data.mots || []).map(m => [norm(m[0]), m[1]]));
+  if ($('#tr')) $('#tr').onclick = () => { $('#glo').innerHTML = `<p class="glo">${esc(nom(mi.data.fr))}</p>`; };
+  app.querySelectorAll('.cliq button').forEach(b => b.onclick = () => {
+    const es = b.textContent, k = norm(es), fr = g[k] || tousMots().find(m => nu(m[0]) === nu(es))?.[1]; app.querySelectorAll('.cliq .on').forEach(x => x.classList.remove('on')); b.classList.add('on'); dire(es);
+    if (!fr) { $('#glo').innerHTML = `<p class="glo"><b>${esc(es)}</b> <a href="https://www.wordreference.com/esfr/${encodeURIComponent(k)}" target="_blank" rel="noopener">chercher dans le dictionnaire</a></p>`; return; }
+    const m = [k, fr, ''], deja = !!S.cartes[cle(m)];
+    $('#glo').innerHTML = `<div class="glo"><p><b>${esc(es)}</b> : ${esc(fr)}</p><button class="lien petit" ${deja ? 'disabled' : ''}>${deja ? 'déjà dans tes cartes' : 'ajouter à mes cartes'}</button></div>`;
+    $('#glo button').onclick = e => { if (!tousMots().some(x => cle(x) === cle(m))) S.glanes.push(m); S.cartes[cle(m)] = { b: 0, du: plus(1), ok: 0, ko: 0 }; sauver(); e.target.disabled = true; e.target.textContent = 'ajouté, à revoir demain'; };
+  });
+}
+
 /* ---------- chansons ---------- */
 const liste = () => R.canciones || window.CANCIONES || [];
 const parSemaine = () => R.chansons_semaine || 2;

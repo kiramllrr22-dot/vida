@@ -9,11 +9,29 @@ let reg, items = [], prog = {}, onglet = 'progres';
 const nomE = id => E.find(e => e.id === id)?.nom || '';
 const lien = () => new URL('./', location.href).href.split('#')[0] + '#c=' + reg.code;
 
+// anciennes missions en français → espagnol (une seule fois, à la connexion)
+const MISIONES = [
+  [/^commande tout un repas/, 'pide una comida completa en español. {ella} hace de mesera, y no tiene prisa.', 'pide=commande|una=un, une|comida=repas|completa=complet|en=en|español=espagnol|hace=joue le rôle (hacer de…)|de=de|mesera=serveuse|y=et|no=ne… pas|tiene=a (tener prisa : être pressé)|prisa=hâte'],
+  [/^raconte ta journée en cinq/, 'cuenta tu día en cinco frases, sin una palabra en italiano. cada palabra italiana cuesta una lavada de platos.', 'cuenta=raconte|tu=ta|día=jour, journée|en=en|cinco=cinq|frases=phrases|sin=sans|una=un, une|palabra=mot|italiano=italien|cada=chaque|italiana=italien (accordé avec palabra)|cuesta=coûte|lavada=lavage|de=de|platos=assiettes, vaisselle'],
+  [/^invente une disquette/, 'inventa un piropo en español y pruébalo de verdad.', 'inventa=invente|un=un, une|piropo=compliment dragueur, disquette|en=en|español=espagnol|y=et|pruébalo=essaie-le|de=de|verdad=vérité (de verdad : en vrai)'],
+  [/^faites les courses/, 'hagan las compras en español, desde la lista hasta la caja.', 'hagan=faites|las=les|compras=courses|en=en|español=espagnol|desde=depuis|la=la|lista=liste|hasta=jusqu’à|caja=caisse'],
+  [/^cuisinez un plat/, 'cocinen un plato en español: tú das las instrucciones.', 'cocinen=cuisinez|un=un|plato=plat|en=en|español=espagnol|tú=toi|das=donnes|las=les|instrucciones=instructions'],
+  [/^appelle \{ella\} et tiens/, 'llama a {ella} y aguanta tres minutos, solo en español.', 'llama=appelle|a=à (devant une personne)|y=et|aguanta=tiens bon|tres=trois|minutos=minutes|solo=seulement|en=en|español=espagnol'],
+  [/^raconte un secret à (.+?), à voix haute/, 'cuéntale un secreto a $1, en voz alta y en español. no va a decir nada, te lo prometo.', 'cuéntale=raconte-lui|un=un|secreto=secret|a=à|en=en, à|voz=voix|alta=haute|y=et|español=espagnol|no=ne… pas|va=va|decir=dire|nada=rien|te=te|lo=le|prometo=promets'],
+];
+const glose = t => t.split('|').map(x => x.split('='));
+async function traduireMissions() {
+  for (const i of items.filter(x => x.kind === 'mision' && !x.data.fr)) {
+    const m = MISIONES.find(x => x[0].test(i.data.texte)); if (!m) continue; const r = i.data.texte.match(m[0]);
+    const data = { texte: m[1].replace('$1', r[1] || ''), fr: i.data.texte, mots: glose(m[2]) }, w = await db.from('vida_contenu').update({ data }).eq('id', i.id); if (!w.error) i.data = data;
+  }
+}
 async function demarrer() {
   const { data } = await db.auth.getSession(); if (!data.session) return login();
   const a = await db.rpc('is_admin'); if (a.error) return login('la base ne répond pas. vérifie ta connexion internet.'); if (!a.data) { await db.auth.signOut(); return login('ce compte n’est pas admin.'); }
   if (!await charger()) return;
   if (/^joyeux noël\. voici ta deuxième vie/.test(reg.data.bienvenida || '')) { const d = { ...reg.data, bienvenida: 'joyeux noël, mon amour. cette histoire, c’est la tienne, en espagnol. tu nais, tu grandis, tu me rencontres, et on part ensemble au panama. ¿listo?' }, r = await db.from('vida_reglages').update({ data: d }).eq('id', 1); if (!r.error) reg.data = d; }
+  await traduireMissions();
   dessiner();
 }
 function login(m) {
@@ -51,14 +69,14 @@ const AIDE = {
   escena: 'une scène ouvre chaque chapitre, dans l’ordre. utilise {el} et {ella} pour vos prénoms.',
   surprise: 'il ne voit rien d’une surprise fermée, sauf qu’elle existe. un brouillon est totalement invisible.',
   mot: 'tes mots à toi arrivent dans ses cartes, quelques-uns par séance.',
-  mision: 'une nouvelle mission chaque semaine, dans cet ordre, puis ça recommence.',
+  mision: 'une nouvelle mission chaque semaine, dans cet ordre, puis ça recommence. il peut toucher chaque mot pour le comprendre.',
 };
 const NEUF = { escena: 'ajouter une scène', surprise: 'ajouter une surprise', mot: 'ajouter un mot', mision: 'ajouter une mission' };
 function resume(i) {
   const d = i.data;
   if (i.kind === 'escena') return `<b>${esc(d.titre)}</b><br><span class="gris petit">${(d.lignes || []).length} lignes</span>`;
   if (i.kind === 'mot') return `<b>${esc(d.es)}</b>, ${esc(d.fr)}${d.it ? ` <span class="gris petit">(italien : ${esc(d.it)})</span>` : ''}`;
-  if (i.kind === 'mision') return esc(d.texte);
+  if (i.kind === 'mision') return `${esc(d.texte)}<br><span class="gris petit">${d.fr ? esc(d.fr) : 'sans traduction'}</span>`;
   const q = [i.apres ? 'après « ' + nomE(i.apres) + ' »' : '', i.des ? 'dès le ' + i.des.split('-').reverse().join('.') : ''].filter(Boolean).join(', ') || 'visible tout de suite';
   return `<b>${esc(d.titre)}</b> ${i.brouillon ? '<span class="etiq">brouillon</span>' : ''}<br><span class="gris petit">${q}${i.media_type ? ', avec ' + (i.media_type === 'image' ? 'photo' : 'vocal') : ''}</span>`;
 }
@@ -82,7 +100,7 @@ function fiche(k, i) {
   const champs = {
     escena: `<label>étape<select name="stage" required>${opts(i?.stage, 'choisis…')}</select></label><label>titre en espagnol<input name="titre" value="${esc(d.titre)}" required></label><label>le texte, une phrase par ligne :<span class="gris petit">qui | espagnol | français (laisse « qui » vide pour le narrateur)</span><textarea name="lignes" required placeholder="{ella} | hola, ¿qué más? | salut, ça va ?">${esc((d.lignes || []).map(l => l.join(' | ')).join('\n'))}</textarea></label>`,
     mot: `<label>en espagnol (avec l’article)<input name="es" value="${esc(d.es)}" required></label><label>en français<input name="fr" value="${esc(d.fr)}" required></label><label>en italien, pour repérer la confusion (facultatif)<input name="it" value="${esc(d.it)}"></label><label>à partir de quelle étape ?<select name="stage">${opts(i?.stage, 'tout de suite')}</select></label>`,
-    mision: `<label>la mission<textarea name="texte" required style="min-height:110px">${esc(d.texte)}</textarea></label>`,
+    mision: `<label>la mission en espagnol<textarea name="texte" required style="min-height:100px">${esc(d.texte)}</textarea></label><label>en français<textarea name="fr" required style="min-height:80px">${esc(d.fr)}</textarea></label><label>les mots qu’il peut toucher, un par ligne :<span class="gris petit">espagnol | français (sans ça, le mot ouvre un dictionnaire)</span><textarea name="mots">${esc((d.mots || []).map(m => m.join(' | ')).join('\n'))}</textarea></label>`,
     surprise: `<label>titre<input name="titre" value="${esc(d.titre)}" required></label><label>petit mot<textarea name="texte" style="min-height:110px">${esc(d.texte)}</textarea></label><div class="pile"><span>photo ou vocal (facultatif)</span><input type="file" name="f" accept="image/*,audio/*,.m4a"><button type="button" class="btn clair" id="mic">enregistrer un vocal</button><div id="med" class="gris petit">${i?.media_type ? 'il y a déjà ' + (i.media_type === 'image' ? 'une photo' : 'un vocal') + '. un nouveau fichier le remplace.' : ''}</div>${i?.media_type ? '<label class="coche"><input type="checkbox" name="sans"> retirer le fichier actuel</label>' : ''}</div><label>elle s’ouvre quand il a fini<select name="apres">${opts(i?.apres, 'rien : tout de suite')}</select></label><label>pas avant le (facultatif)<input type="date" name="des" value="${esc(i?.des)}"></label><label class="coche"><input type="checkbox" name="brouillon" ${i?.brouillon ? 'checked' : ''}> garder en brouillon (invisible pour lui)</label>`,
   };
   z.innerHTML = `<form class="pile bloc">${champs[k]}<button class="btn">enregistrer</button><button type="button" class="btn clair" id="an">annuler</button></form>`;
@@ -101,7 +119,7 @@ function fiche(k, i) {
     ev.preventDefault(); if (rec?.state === 'recording') return toast('arrête d’abord l’enregistrement'); const v = n => f[n].value.trim(), o = { kind: k };
     if (k === 'escena') { const L = v('lignes').split('\n').filter(x => x.trim()).map(x => x.split('|').map(y => y.trim())); const faux = L.findIndex(x => x.length !== 3 || !x[1]); if (faux >= 0) return toast(`ligne ${faux + 1} : il faut « qui | espagnol | français »`); o.stage = v('stage'); o.data = { titre: v('titre'), lignes: L }; }
     if (k === 'mot') { o.stage = v('stage') || null; o.data = { es: v('es').toLowerCase(), fr: v('fr').toLowerCase(), it: v('it').toLowerCase() }; }
-    if (k === 'mision') o.data = { texte: v('texte') };
+    if (k === 'mision') o.data = { texte: v('texte'), fr: v('fr'), mots: v('mots').split('\n').map(x => x.split('|').map(y => y.trim().toLowerCase())).filter(x => x[0] && x[1]).map(x => x.slice(0, 2)) };
     if (k === 'surprise') { o.data = { titre: v('titre'), texte: v('texte') }; o.apres = v('apres') || null; o.des = v('des') || null; o.brouillon = f.brouillon.checked; if (M) { o.media_type = M[0]; o.media = M[1]; } else if (f.sans?.checked) o.media = o.media_type = null; }
     if (!i) o.pos = Math.max(-1, ...items.filter(x => x.kind === k && x.stage === (o.stage ?? null)).map(x => x.pos)) + 1;
     const b = f.querySelector('.btn'); b.disabled = true; b.textContent = 'un moment…';
@@ -141,7 +159,7 @@ ta réponse
 - quand tu écris, réponds uniquement avec un bloc de code dans ce format, sans rien avant ni après. tout en minuscules.
 - une ligne par phrase : qui | espagnol | français. le narrateur s’appelle narrador. n’utilise jamais le signe | à l’intérieur d’une phrase.
 - après chaque scène, ajoute 3 à 6 mots utiles tirés de la scène, avec l’article pour les noms : espagnol | français | italien.
-- une mission est un petit défi à faire à deux dans la vraie vie, écrit en français et adressé à lui. ajoutes-en une seulement si je le demande.
+- une mission est un petit défi à faire à deux dans la vraie vie, écrit en espagnol et adressé à lui (tú, ou ustedes pour nous deux). ajoute sa traduction après « fr: », puis tous les mots de la mission, un par ligne, sous la forme exacte où ils apparaissent : espagnol | français. ajoutes-en une seulement si je le demande.
 
 exemple du format :
 \`\`\`
@@ -154,19 +172,25 @@ el perro | le chien | cane
 la puerta | la porte | porta
 
 ### mision
-raconte ta journée à {ella} en cinq phrases, en espagnol.
+escribe una carta corta para {ella}.
+fr: écris une courte lettre à {ella}.
+escribe | écris
+una | une
+carta | lettre
+corta | courte
+para | pour
 \`\`\`
 
 pour commencer, dis-moi juste « cuéntame » et attends mon anecdote.`;
 }
 function analyser(txt) {
-  const out = [], err = []; let b = null; const fin = () => { if (!b) return; if (b.k === 'escena' && (!b.titre || !b.lignes.length)) err.push(`ligne ${b.n} : cette scène n’a pas de titre ou pas de phrases`); else if (b.k === 'mision' && !b.texte) err.push(`ligne ${b.n} : cette mission est vide`); else out.push(b); b = null; };
+  const out = [], err = []; let b = null; const fin = () => { if (!b) return; if (b.k === 'escena' && (!b.titre || !b.lignes.length)) err.push(`ligne ${b.n} : cette scène n’a pas de titre ou pas de phrases`); else if (b.k === 'mision' && (!b.texte || !b.fr)) err.push(`ligne ${b.n} : cette mission n’a pas de texte espagnol ou pas de ligne « fr: »`); else out.push(b); b = null; };
   txt.split('\n').forEach((l0, i) => {
     const l = l0.replace(/\*\*/g, '').trim(), n = i + 1; if (!l || l.startsWith('```') || /^[-|: ]+$/.test(l)) return;
     const h = l.match(/^#+\s*(escena|palabras|misi[oó]n)\s*(?:\|\s*(.*))?$/i);
     if (h) { fin(); const k = brut(h[1]), st = h[2] ? etape(h[2]) : null; if (k !== 'mision' && !st) { err.push(`ligne ${n} : je ne connais pas l’étape « ${h[2] || ''} »`); b = null; return; } b = { k, st, n, lignes: [], mots: [], texte: '' }; return; }
     if (!b) return; const p = l.split('|').map(x => x.trim()); if (p.length > 3 && p.at(-1) === '') p.pop(); if (p.length > 3 && p[0] === '') p.shift();
-    if (b.k === 'mision') { b.texte = (b.texte + ' ' + l).trim(); return; }
+    if (b.k === 'mision') { const f = l.match(/^fr\s*:\s*(.+)$/i); if (f) { b.fr = f[1].toLowerCase(); return; } if (p.length > 1) { if (p[0] && p[1]) b.mots.push([p[0].toLowerCase(), p[1].toLowerCase()]); return; } b.texte = (b.texte + ' ' + l).trim(); return; }
     if (b.k === 'escena') { const t = l.match(/^t[ií]tulo\s*:\s*(.+)$/i); if (t) { b.titre = t[1].toLowerCase(); return; } if (p.length !== 3 || !p[1] || !p[2]) { err.push(`ligne ${n} : il faut « qui | espagnol | français »`); return; } b.lignes.push([/^narr?ad/i.test(p[0]) ? '' : p[0].toLowerCase(), p[1].toLowerCase(), p[2].toLowerCase()]); return; }
     if (p.length < 2 || !p[0] || !p[1]) { err.push(`ligne ${n} : il faut « espagnol | français | italien »`); return; } b.mots.push({ es: p[0].toLowerCase(), fr: p[1].toLowerCase(), it: (p[2] || '').toLowerCase() });
   }); fin();
@@ -175,7 +199,7 @@ function analyser(txt) {
   out.forEach(o => {
     if (o.k === 'escena') { const data = { titre: o.titre, lignes: o.lignes }, v = items.find(x => x.kind === 'escena' && x.stage === o.st && x.data.titre.toLowerCase() === o.titre); v ? maj.push({ id: v.id, data }) : neuf.push({ kind: 'escena', stage: o.st, pos: suiv('escena', o.st), data }); dit.push(`<div class="bloc"><h3>${esc(o.titre)}</h3><p class="gris petit">${nomE(o.st)}, ${v ? 'remplace la scène du même nom' : 'nouvelle scène'}</p>${o.lignes.map(l => `<p>${l[0] ? `<b>${esc(l[0])}</b> : ` : ''}${esc(l[1])}<br><span class="gris petit">${esc(l[2])}</span></p>`).join('')}</div>`); }
     if (o.k === 'palabras') { const m = o.mots.filter(x => !connus.has(x.es) && connus.add(x.es)); deja += o.mots.length - m.length; m.forEach(x => neuf.push({ kind: 'mot', stage: o.st, pos: suiv('mot', o.st), data: x })); if (m.length) dit.push(`<div class="bloc"><h3>mots, ${nomE(o.st)}</h3>${m.map(x => `<p><b>${esc(x.es)}</b> : ${esc(x.fr)}${x.it ? ` <span class="gris petit">(${esc(x.it)})</span>` : ''}</p>`).join('')}</div>`); }
-    if (o.k === 'mision' && !items.some(x => x.kind === 'mision' && x.data.texte === o.texte)) { neuf.push({ kind: 'mision', stage: null, pos: suiv('mision', null), data: { texte: o.texte } }); dit.push(`<div class="bloc"><h3>mission</h3><p>${esc(o.texte)}</p></div>`); }
+    if (o.k === 'mision' && !items.some(x => x.kind === 'mision' && x.data.texte === o.texte.toLowerCase())) { neuf.push({ kind: 'mision', stage: null, pos: suiv('mision', null), data: { texte: o.texte.toLowerCase(), fr: o.fr, mots: o.mots } }); dit.push(`<div class="bloc"><h3>mission</h3><p>${esc(o.texte)}<br><span class="gris petit">${esc(o.fr)}</span></p><p class="petit">${o.mots.map(m => esc(m.join(' : '))).join(', ')}</p></div>`); }
   });
   return { neuf, maj, dit, err, deja };
 }
