@@ -12,7 +12,7 @@ const toast = t => { $('.toast')?.remove(); const d = document.createElement('di
 const apercu = location.hash.startsWith('#apercu'), demo = !!window.VIDA_DEMO;
 let code = (location.hash.match(/c=([\w-]+)/) || [])[1] || lire('vida.code') || '';
 let R = {}, items = [], fermees = [], S = neuf();
-function neuf() { return { t: 0, debut: jour(), jours: {}, fait: {}, finies: [], cartes: {}, conf: {}, missions: {}, vues: {} }; }
+function neuf() { return { t: 0, debut: jour(), jours: {}, fait: {}, finies: [], cartes: {}, conf: {}, missions: {}, vues: {}, chansons: {} }; }
 async function rpc(nom, corps) {
   const r = await fetch(cfg.url + '/rest/v1/rpc/' + nom, { method: 'POST', headers: { apikey: cfg.cle, 'content-type': 'application/json' }, body: JSON.stringify(corps) });
   if (!r.ok) throw new Error('http ' + r.status); return r.json();
@@ -69,7 +69,7 @@ const part = st => { const t = etapes(st); return t.length ? 1 - reste(st).lengt
 const ouvertes = () => E.filter(e => U[e.id]);
 const actuelle = () => (S.choix && reste(S.choix).length ? S.choix : ouvertes().find(e => reste(e.id).length)?.id) || null;
 const cle = m => m[0] + '|' + m[1];
-function tousMots() { const t = []; for (const st in U) U[st].forEach(u => t.push(...u.mots)); de('mot').forEach(i => t.push([i.data.es, i.data.fr, i.data.it || ''])); return t; }
+function tousMots() { const t = []; for (const st in U) U[st].forEach(u => t.push(...u.mots)); de('mot').forEach(i => t.push([i.data.es, i.data.fr, i.data.it || ''])); for (const c of Object.values(S.chansons)) t.push(...c.mots.map(m => [m[0], m[1], ''])); return t; }
 function aRevoir() { const j = jour(), t = tousMots(); return melange(t.filter(m => S.cartes[cle(m)] && S.cartes[cle(m)].du <= j)); }
 function nouveauxPerso() { return de('mot').filter(i => !i.stage || S.finies.includes(i.stage) || i.stage === actuelle()).map(i => [i.data.es, i.data.fr, i.data.it || '']).filter(m => !S.cartes[cle(m)]); }
 function serie() { let n = 0, d = new Date(); if (!S.jours[jour(d)]) d.setDate(d.getDate() - 1); while (S.jours[jour(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
@@ -94,7 +94,7 @@ const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="#24324F" stroke-width=
 function accueil() {
   arreter(); scrollTo(0, 0);
   if (!S.vues.bienvenue && R.bienvenida) {
-    app.innerHTML = `<div class="pile" style="padding-top:12vh"><div style="width:120px">${dessin('bebe')}</div><h1>hola, ${esc(R.el || 'tú')}.</h1><p style="font-size:1.2rem">${esc(nom(R.bienvenida))}</p><button class="btn" id="go">nacer</button><p class="gris petit">${esc(R.ella || 'ta prof')} suit tes progrès 👀 : tes jours, tes minutes et tes erreurs. pas ta voix, elle reste sur ton téléphone.</p></div>`;
+    app.innerHTML = `<div class="pile" style="padding-top:12vh"><div style="width:120px">${dessin('bebe')}</div><h1>hola, ${esc(R.el || 'tú')}.</h1><p style="font-size:1.2rem">${esc(nom(R.bienvenida))}</p><button class="btn" id="go">nacer</button><p class="gris petit">${esc(R.ella || 'ta prof')} suit tes progrès 👀 : tes jours, tes minutes, tes erreurs et ce que tu écris sur les chansons. pas ta voix, elle reste sur ton téléphone.</p></div>`;
     $('#go').onclick = () => { S.vues.bienvenue = 1; sauver(); accueil(); }; return;
   }
   const ici = actuelle(), n = serie(), H = 122, haut = E.length * H;
@@ -106,6 +106,7 @@ function accueil() {
   app.innerHTML = `<header class="tete"><div><h1>hola, ${esc(R.el || 'tú')}.</h1><p class="gris">${esc(compte || '¿qué más?')}</p></div><p class="serie"><b>${n}</b><span class="petit">jour${n > 1 ? 's' : ''} de suite</span></p></header>
   <section class="temps"><h2>${S.jours[jour()] ? 'encore un peu ?' : 'tu as combien de temps ?'}</h2><div class="rang">${[5, 15, 30].map(m => `<button data-min="${m}">${m}<small>minutes</small></button>`).join('')}</div></section>
   ${mi ? `<section class="bloc mission"><h3>mission à deux de la semaine</h3><p>${esc(nom(mi.data.texte))}</p><label><input type="checkbox" id="mi" ${S.missions[mk] ? 'checked' : ''}> mission accomplie</label></section>` : ''}
+  ${blocChanson()}
   <section class="chemin" style="height:${haut}px" aria-label="ta vie en espagnol"><svg viewBox="0 0 100 ${haut}" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" fill="none" stroke="#FCDDD0" stroke-width="14" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
   ${E.map((e, i) => { const ok = U[e.id], f = ok && !reste(e.id).length, pc = ok ? Math.round(part(e.id) * 100) : 0; return `<button class="pas ${i % 2 ? 'd' : 'g'} ${!ok ? 'tard' : f ? 'fini' : e.id === ici ? 'ici' : ''}" style="top:${i * H + H / 2}px" data-st="${e.id}" ${ok ? '' : 'disabled'}><i class="rond">${dessin(e.id)}</i><span><b>${e.nom}</b><small>${!ok ? 'bientôt' : f ? 'vécu' : pc ? pc + ' %' : e.sous}</small></span></button>`; }).join('')}</section>
   ${su.length || fermees.length ? `<section class="pile"><h2>tes surprises</h2><div class="surp">${su.map(s => `<button data-su="${s.id}">${esc(nom(s.data.titre || 'surprise'))}</button>`).join('')}${fermees.map(f => `<div>${f.apres && !S.finies.includes(f.apres) ? 'fermée. finis « ' + esc(E.find(e => e.id === f.apres)?.nom || '') + ' ».' : 'fermée. patience…'}</div>`).join('')}</div></section>` : ''}
@@ -113,6 +114,7 @@ function accueil() {
   app.querySelectorAll('[data-min]').forEach(b => b.onclick = () => seance(+b.dataset.min));
   app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => ficheEtape(b.dataset.st));
   app.querySelectorAll('[data-su]').forEach(b => b.onclick = () => surprise(b.dataset.su));
+  if ($('#ch')) $('#ch').onclick = chanson; if ($('#chl')) $('#chl').onclick = carnet;
   if (mi) $('#mi').onchange = e => { if (e.target.checked) S.missions[mk] = jour(); else delete S.missions[mk]; sauver(); };
 }
 function ficheEtape(st) {
@@ -126,6 +128,45 @@ function ficheEtape(st) {
   const seul = pas => { file = [pas]; idx = 0; total = 0; libre = () => ficheEtape(st); montrer(); };
   app.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => seul({ type: 'scene', sc: items.find(i => i.id === b.dataset.sc) }));
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => seul({ type: 'lecon', u: U[st][b.dataset.l] }));
+}
+/* ---------- chansons ---------- */
+const liste = () => R.canciones || window.CANCIONES || [];
+const parSemaine = () => R.chansons_semaine || 2;
+const lundi = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return jour(d); };
+const cetteSemaine = () => Object.values(S.chansons).filter(c => c.d >= lundi()).length;
+const nonLues = () => Object.keys(S.chansons).filter(id => R.reponses?.[id] && S.vues['r' + id] !== R.reponses[id]).length;
+function blocChanson() {
+  if (!liste().length) return ''; const n = cetteSemaine(), m = parSemaine(), nl = nonLues(), encours = S.chanson && liste().find(c => c.id === S.chanson);
+  return `<section class="bloc pile chanson"><div><h3>${encours ? 'ta chanson en cours' : 'le défi chanson'}</h3><p>${encours ? `${esc(encours.t)}, ${esc(encours.a)}` : n >= m ? `${n} cette semaine : c’est tout bon. la prochaine t’attend lundi.` : `${n} sur ${m} cette semaine. écoute, puis raconte ce que tu as compris.`}</p></div><button class="btn ${!encours && n >= m ? 'clair' : ''}" id="ch">${encours ? 'reprendre' : n >= m ? 'j’en veux encore une' : 'tirer une chanson'}</button>${Object.keys(S.chansons).length ? `<button id="chl" class="lien">${nl ? esc(R.ella || 'ta prof') + ' t’a répondu' : 'mon carnet de chansons'}</button>` : ''}</section>`;
+}
+function tirer(sauf) { const l = liste().filter(c => !S.chansons[c.id]), k = l.filter(c => c.id !== sauf), c = (k.length ? k : l); return c.length ? c[Math.random() * c.length | 0].id : null; }
+function chanson() {
+  let c = liste().find(x => x.id === S.chanson && !S.chansons[x.id]); if (!c) { S.chanson = tirer(); sauver(); c = liste().find(x => x.id === S.chanson); }
+  scrollTo(0, 0); if (!c) { toast('tu as écouté toutes les chansons !'); return; }
+  const b = lire('vida.brouillon'), br = b && b.id === c.id ? b : { mots: [] };
+  const mot = (m = ['', '']) => `<div class="motc"><input class="champ" data-k="es" lang="es" aria-label="mot en espagnol" placeholder="le mot" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(m[0])}"><input class="champ" data-k="fr" aria-label="sa traduction en français" placeholder="en français" maxlength="80" autocapitalize="off" value="${esc(m[1])}"><button type="button" class="lien" data-dico>le chercher dans le dictionnaire</button></div>`;
+  app.innerHTML = `<div class="barre"><button id="x" aria-label="retour">←</button></div><div class="pile"><p class="quoi">le défi chanson</p><h1>${esc(c.t)}</h1><p class="gris">${esc(c.a)}</p>
+  <a class="btn" href="https://open.spotify.com/track/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">écouter sur spotify</a><a class="btn clair" href="https://www.google.com/search?q=${encodeURIComponent('letra ' + c.t + ' ' + c.a)}" target="_blank" rel="noopener">trouver les paroles</a>
+  <p class="gris petit">première écoute sans les paroles, deuxième avec. sur spotify, elles sont souvent sous le lecteur.</p>
+  <form class="pile"><label>de quoi elle parle ?<textarea name="sujet" maxlength="600" required placeholder="une phrase suffit. en espagnol si tu oses.">${esc(br.sujet)}</textarea></label><label>qu’est-ce que tu as compris ?<textarea name="compris" maxlength="2000" required>${esc(br.compris)}</textarea></label>
+  <h3>les mots que tu ne connaissais pas</h3><p class="gris petit">au moins un. ils deviennent des cartes à réviser.</p><div class="pile" id="ms">${(br.mots.length ? br.mots : [['', '']]).map(mot).join('')}</div><button type="button" class="btn clair" id="pl">ajouter un mot</button><button class="btn">envoyer à ${esc(R.ella || 'ta prof')}</button></form>
+  <button class="lien" id="au">elle ne me dit rien, tires-en une autre</button></div>`;
+  const f = $('form'), mots = () => [...f.querySelectorAll('.motc')].map(d => [...d.querySelectorAll('input')].map(i => i.value.trim().toLowerCase()));
+  f.oninput = () => ecrire('vida.brouillon', { id: c.id, sujet: f.sujet.value, compris: f.compris.value, mots: mots() });
+  f.onclick = e => { if (!e.target.matches('[data-dico]')) return; const m = e.target.parentNode.querySelector('input').value.trim(); if (!m) return toast('écris d’abord le mot'); window.open('https://www.wordreference.com/esfr/' + encodeURIComponent(m), '_blank', 'noopener'); };
+  $('#pl').onclick = () => { if (f.querySelectorAll('.motc').length < 10) $('#ms').insertAdjacentHTML('beforeend', mot()); };
+  $('#x').onclick = accueil; $('#au').onclick = () => { S.chanson = tirer(c.id); sauver(); chanson(); };
+  f.onsubmit = async e => {
+    e.preventDefault(); const l = mots().filter(m => m[0] || m[1]); if (!l.length) return toast('il manque au moins un mot nouveau'); if (l.some(m => !m[0] || !m[1])) return toast('chaque mot a besoin de sa traduction');
+    if (!f.sujet.value.trim() || !f.compris.value.trim()) return toast('raconte un peu ce que tu as compris');
+    S.chansons[c.id] = { d: jour(), t: c.t, a: c.a, sujet: f.sujet.value.trim(), compris: f.compris.value.trim(), mots: l }; S.chanson = null;
+    l.forEach(m => { S.cartes[cle(m)] = S.cartes[cle(m)] || { b: 0, du: plus(1), ok: 0, ko: 0 }; }); ecrire('vida.brouillon', null); noter(5); accueil(); toast(`envoyé. ${l.length > 1 ? l.length + ' mots rejoignent' : 'un mot rejoint'} tes cartes.`); sauver(true);
+  };
+}
+function carnet() {
+  scrollTo(0, 0); const l = Object.entries(S.chansons).sort((a, b) => b[1].d.localeCompare(a[1].d));
+  app.innerHTML = `<div class="barre"><button id="x" aria-label="retour">←</button></div><div class="pile"><h1>mon carnet de chansons</h1>${l.map(([id, c]) => `<div class="bloc pile"><div><h3>${esc(c.t)}</h3><p class="gris petit">${esc(c.a)}</p></div><p class="large">${esc(c.sujet)}</p><p class="large">${esc(c.compris)}</p><p>${c.mots.map(m => `<b>${esc(m[0])}</b> : ${esc(m[1])}`).join('<br>')}</p>${R.reponses?.[id] ? `<div class="verdict"><b>${esc(R.ella || 'ta prof')}</b><span class="large">${esc(R.reponses[id])}</span></div>` : ''}</div>`).join('')}</div>`;
+  $('#x').onclick = accueil; let ch = 0; l.forEach(([id]) => { if (R.reponses?.[id] && S.vues['r' + id] !== R.reponses[id]) { S.vues['r' + id] = R.reponses[id]; ch = 1; } }); if (ch) sauver();
 }
 async function surprise(id) {
   const s = items.find(i => i.id === id); scrollTo(0, 0);

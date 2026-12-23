@@ -1,5 +1,5 @@
 // hors ligne : réseau d'abord, copie locale sinon. la base n'est jamais mise en cache.
-const C = 'vida-1', F = ['./', 'index.html', 'style.css', 'js/config.js', 'js/contenu.js', 'js/app.js', 'fonts/gabarito.woff2', 'icons/icon-192.png', 'manifest.json'];
+const C = 'vida-2', F = ['./', 'index.html', 'style.css', 'js/config.js', 'js/contenu.js', 'js/canciones.js', 'js/app.js', 'fonts/gabarito.woff2', 'icons/icon-192.png', 'manifest.json'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('vida-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

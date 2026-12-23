@@ -23,13 +23,13 @@ async function charger() {
   if (a.error || b.error || c.error || !a.data) { app.innerHTML = `<div class="pile"><h1>presque.</h1><p>les tables n’existent pas encore : lance le fichier vida-base.sql dans supabase, puis recharge cette page.</p><p class="gris petit">${esc((a.error || b.error || c.error || {}).message)}</p></div>`; return false; }
   reg = a.data; items = b.data; prog = c.data || {}; return true;
 }
-const O = { progres: 'progression', escena: 'histoire', surprise: 'surprises', mot: 'mots', mision: 'missions', reglages: 'réglages et lien' };
+const O = { progres: 'progression', escena: 'histoire', surprise: 'surprises', mot: 'mots', mision: 'missions', chansons: 'chansons', reglages: 'réglages et lien' };
 function dessiner() {
   app.innerHTML = `<div class="rang" style="justify-content:space-between"><h1>les coulisses</h1><div class="rang"><button class="btn clair" id="ap" style="width:auto">aperçu</button><button id="out" class="gris" style="min-height:44px">sortir</button></div></div><nav class="onglets">${Object.entries(O).map(([k, v]) => `<button data-o="${k}" class="${k === onglet ? 'on' : ''}">${v}</button>`).join('')}</nav><section id="z" class="pile"></section>`;
   app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { onglet = b.dataset.o; dessiner(); });
   $('#out').onclick = async () => { await db.auth.signOut(); localStorage.removeItem('vida.apercu'); login(); };
   $('#ap').onclick = () => { localStorage.setItem('vida.apercu', JSON.stringify({ reglages: reg.data, contenu: items })); window.open('./#apercu', '_blank'); };
-  onglet === 'progres' ? progres() : onglet === 'reglages' ? reglages() : liste(onglet);
+  onglet === 'progres' ? progres() : onglet === 'chansons' ? chansons() : onglet === 'reglages' ? reglages() : liste(onglet);
 }
 function progres() {
   const s = prog.state || {}, J = s.jours || {}, C = s.cartes || {}, tot = Object.values(J).reduce((a, b) => a + b, 0), z = $('#z');
@@ -39,7 +39,7 @@ function progres() {
   const top = (o, f) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 10).map(f).join('');
   const rates = Object.fromEntries(Object.entries(C).filter(([, c]) => c.ko).map(([k, c]) => [k, c.ko])), su = Object.values(C).filter(c => c.b >= 3).length;
   z.innerHTML = `<p class="gris">dernière activité : ${new Date(s.t).toLocaleString('fr-CH', { dateStyle: 'long', timeStyle: 'short' })}</p>
-  <div class="chiffres"><div><b>${Object.keys(J).length}</b>jours pratiqués</div><div><b>${tot}</b>minutes</div><div><b>${su}</b>mots bien ancrés, sur ${Object.keys(C).length} vus</div><div><b>${Object.keys(s.missions || {}).length}</b>missions faites</div></div>
+  <div class="chiffres"><div><b>${Object.keys(J).length}</b>jours pratiqués</div><div><b>${tot}</b>minutes</div><div><b>${su}</b>mots bien ancrés, sur ${Object.keys(C).length} vus</div><div><b>${Object.keys(s.missions || {}).length}</b>missions faites</div><div><b>${Object.keys(s.chansons || {}).length}</b>chansons racontées</div></div>
   <div class="bloc"><h3>minutes, 14 derniers jours</h3><div class="jours">${js.map(([d, m]) => `<div>${m || ''}<i style="height:${m / max * 70}%"></i>${d}</div>`).join('')}</div></div>
   <div class="bloc"><h3>étapes</h3>${E.filter(e => U[e.id]).map(e => { const n = U[e.id].length, f = U[e.id].filter((_, i) => s.fait?.[e.id + i + 'p']).length; return `<p>${e.nom} : ${(s.finies || []).includes(e.id) ? 'terminée' : f + ' chapitre' + (f > 1 ? 's' : '') + ' sur ' + n}</p>`; }).join('')}</div>
   <div class="bloc"><h3>quand l’italien s’invite</h3>${top(s.conf || {}, ([k, n]) => `<p>${esc(it[k] || '?')} au lieu de <b>${esc(k.split('|')[0])}</b> <span class="etiq">${n} fois</span></p>`) || '<p class="gris">aucune confusion pour l’instant.</p>'}</div>
@@ -105,6 +105,19 @@ function fiche(k, i) {
     const b = f.querySelector('.btn'); b.disabled = true; b.textContent = 'un moment…';
     if (!await faire(i ? db.from('vida_contenu').update(o).eq('id', i.id) : db.from('vida_contenu').insert(o), 'enregistré') && b.isConnected) { b.disabled = false; b.textContent = 'enregistrer'; }
   };
+}
+// les chansons et tes réponses vivent dans les réglages : on relit toujours la dernière version avant d'écrire.
+async function majReg(f, t) { const r = await db.from('vida_reglages').select('*').eq('id', 1).maybeSingle(); if (r.error || !r.data) { toast('pas enregistré : ' + (r.error?.message || 'base injoignable')); return false; } const d = { ...r.data.data }; f(d); return faire(db.from('vida_reglages').update({ data: d }).eq('id', 1), t); }
+function chansons() {
+  const z = $('#z'), d = reg.data, L = d.canciones || window.CANCIONES, C = Object.entries(prog.state?.chansons || {}).sort((a, b) => b[1].d.localeCompare(a[1].d)), rep = d.reponses || {};
+  z.innerHTML = `<h2>ce qu’il a compris</h2>${C.map(([id, c]) => `<form class="bloc pile" data-r="${esc(id)}"><div><h3>${esc(c.t)}</h3><p class="gris petit">${esc(c.a)}, le ${c.d.split('-').reverse().join('.')}</p></div><p class="large">${esc(c.sujet)}</p><p class="large">${esc(c.compris)}</p><p>${c.mots.map(m => `<b>${esc(m[0])}</b> : ${esc(m[1])}`).join('<br>')}</p><label>ta réponse<textarea name="r" maxlength="1000" style="min-height:80px">${esc(rep[id])}</textarea></label><button class="btn">répondre</button></form>`).join('') || '<p class="gris">rien pour l’instant. ses réponses arriveront ici, et tu pourras lui répondre.</p>'}
+  <h2>le rythme</h2><label class="rang">chansons par semaine <select id="ry" class="champ" style="width:auto">${[1, 2, 3, 4, 5, 7].map(n => `<option ${n === (d.chansons_semaine || 2) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+  <h2>${L.length} chansons</h2><form class="bloc pile" id="aj"><label>lien spotify de la chanson<input name="l" required placeholder="https://open.spotify.com/track/…" autocapitalize="off"></label><label>titre<input name="t" required></label><label>artiste<input name="a" required></label><button class="btn">ajouter</button></form>${L.map(c => `<div class="item"><div><b>${esc(c.t)}</b><br><span class="gris petit">${esc(c.a)}</span></div><button class="suppr" data-x="${esc(c.id)}" aria-label="retirer ${esc(c.t)}">×</button></div>`).join('')}`;
+  const base = x => x.canciones || window.CANCIONES;
+  z.querySelectorAll('[data-r]').forEach(f => f.onsubmit = e => { e.preventDefault(); const t = f.r.value.trim(); majReg(x => { x.reponses = { ...x.reponses }; if (t) x.reponses[f.dataset.r] = t; else delete x.reponses[f.dataset.r]; }, 'réponse envoyée'); });
+  $('#ry').onchange = e => majReg(x => { x.chansons_semaine = +e.target.value; }, 'enregistré');
+  $('#aj').onsubmit = e => { e.preventDefault(); const f = e.target, id = (f.l.value.match(/track[/:]([A-Za-z0-9]{22})/) || [])[1]; if (!id) return toast('il faut le lien d’une chanson (avec « track » dedans)'); if (L.some(c => c.id === id)) return toast('elle y est déjà'); majReg(x => { x.canciones = [{ id, t: f.t.value.trim(), a: f.a.value.trim() }, ...base(x)]; }, 'ajoutée'); };
+  z.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { if (!b.dataset.sur) { b.dataset.sur = 1; b.textContent = 'retirer ?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sur; b.textContent = '×'; } }, 3500); return; } majReg(x => { x.canciones = base(x).filter(c => c.id !== b.dataset.x); }, 'retirée'); });
 }
 function reglages() {
   const d = reg.data, z = $('#z');

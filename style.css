@@ -42,6 +42,9 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .surp button, .surp div { min-height: 96px; border-radius: 18px; padding: 14px; text-align: left; background: var(--peche); font-weight: 650; }
 .surp div { background: none; border: 2px dashed #DDCDB3; color: var(--gris); font-weight: 400; font-size: .9rem; }
 
+.chanson { margin-top: 14px; background: var(--peche); } .lien { min-height: 44px; padding: 8px 0; text-decoration: underline; text-align: left; } .large { white-space: pre-wrap; overflow-wrap: anywhere; }
+.motc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .motc input { min-width: 0; } .motc .lien { grid-column: 1 / -1; font-size: .9rem; } main > .pile form textarea { min-height: 96px; }
+
 /* séance */
 .barre { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; } .barre button { width: 44px; height: 44px; font-size: 1.6rem; line-height: 1; }
 .barre i { flex: 1; height: 10px; border-radius: 9px; background: var(--ligne); overflow: hidden; } .barre i b { display: block; height: 100%; background: var(--corail); border-radius: 9px; transition: width .3s; }
