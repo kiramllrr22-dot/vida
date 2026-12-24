@@ -9,7 +9,8 @@ const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } c
 const toast = t => { $('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3200); };
 
 /* ---------- base ---------- */
-const apercu = location.hash.startsWith('#apercu'), demo = !!window.VIDA_DEMO;
+const prueba = location.hash === '#prueba', // essai d'un chapitre depuis tide : rien n'est lu ni enregistré
+  apercu = prueba || location.hash.startsWith('#apercu'), demo = !!window.VIDA_DEMO;
 let code = (location.hash.match(/c=([\w-]+)/) || [])[1] || lire('vida.code') || '';
 let R = {}, items = [], fermees = [], S = neuf();
 function neuf() { return { t: 0, debut: jour(), jours: {}, fait: {}, finies: [], cartes: {}, conf: {}, missions: {}, vues: {}, chansons: {}, glanes: [] }; }
@@ -24,7 +25,7 @@ function sauver(vite) {
   const go = () => rpc('vida_guardar', { p_code: code, p_state: S }).catch(() => {});
   if (vite) return go(); attente = setTimeout(go, 1500); return Promise.resolve();
 }
-function poser(d) { R = d.reglages || {}; items = d.contenu || []; fermees = d.fermees || []; }
+function poser(d) { R = d.reglages || {}; items = d.contenu || []; fermees = d.fermees || []; window.poserUnites(R.unidades); }
 async function charger() {
   if (demo || apercu) {
     let d = window.VIDA_DEMO; if (!d) d = lire('vida.apercu'); if (!d) return erreur('ouvre l’aperçu depuis ton espace.');
@@ -57,7 +58,7 @@ const de = (k, st) => items.filter(i => i.kind === k && (st === undefined || i.s
 function etapes(st) {
   const sc = de('escena', st), out = [];
   (U[st] || []).forEach((u, i) => {
-    const k = st + i;
+    const k = cu(st, i);
     if (sc[i]) out.push({ k: 's' + sc[i].id, type: 'scene', sc: sc[i], min: 1 });
     out.push({ k: k + 'l', type: 'lecon', u, min: 1.5 }, { k: k + 'q', type: 'quiz', u, min: 1.5 }, { k: k + 'm', type: 'mots', u, st, min: 2.5 }, { k: k + 'e', type: 'ecoute', u, min: 1.5 }, { k: k + 'd', type: 'dialogue', u, min: 2.5 }, { k: k + 'p', type: 'parler', u, min: 1.5 });
   });
@@ -70,6 +71,7 @@ const ouverte = id => !!U[id] || de('escena', id).length > 0; // une étape sans
 const ouvertes = () => E.filter(e => ouverte(e.id));
 const actuelle = () => (S.choix && reste(S.choix).length ? S.choix : ouvertes().find(e => reste(e.id).length)?.id) || null;
 const cle = m => m[0] + '|' + m[1];
+const cu = window.cleUnite; // clé de progression d'un chapitre
 function tousMots() { const t = []; for (const st in U) U[st].forEach(u => t.push(...u.mots)); de('mot').forEach(i => t.push([i.data.es, i.data.fr, i.data.it || ''])); for (const c of Object.values(S.chansons)) t.push(...c.mots.map(m => [m[0], m[1], ''])); t.push(...S.glanes); return t; }
 function aRevoir() { const j = jour(), t = tousMots(); return melange(t.filter(m => S.cartes[cle(m)] && S.cartes[cle(m)].du <= j)); }
 function nouveauxPerso() { return de('mot').filter(i => !i.stage || S.finies.includes(i.stage) || i.stage === actuelle()).map(i => [i.data.es, i.data.fr, i.data.it || '']).filter(m => !S.cartes[cle(m)]); }
@@ -116,7 +118,7 @@ function ficheEtape(st) {
   const e = E.find(x => x.id === st), sc = de('escena', st).filter(s => S.fait['s' + s.id]);
   scrollTo(0, 0);
   app.innerHTML = `<div class="barre"><button id="x" aria-label="retour">←</button></div><div class="pile"><div style="width:96px">${dessin(st)}</div><h1>${e.nom}</h1><p class="gris">${e.sous}</p>
-  ${(U[st] || []).map((u, i) => `<div class="bloc"><h3>${i + 1}. ${esc(u.titre)}</h3><p class="gris petit">${S.fait[st + i + 'p'] ? 'fait' : u.mots.length + ' mots, un dialogue, un piège italien'}</p>${S.fait[st + i + 'l'] ? `<button class="petit" data-l="${i}" style="text-decoration:underline;padding:8px 0;min-height:44px">relire la leçon</button>` : ''}</div>`).join('')}
+  ${(U[st] || []).map((u, i) => `<div class="bloc"><h3>${i + 1}. ${esc(u.titre)}</h3><p class="gris petit">${S.fait[cu(st, i) + 'p'] ? 'fait' : u.mots.length + ' mots, un dialogue, un piège italien'}</p>${S.fait[cu(st, i) + 'l'] ? `<button class="petit" data-l="${i}" style="text-decoration:underline;padding:8px 0;min-height:44px">relire la leçon</button>` : ''}</div>`).join('')}
   ${reste(st).length ? `<button class="btn" id="ch">${actuelle() === st ? 'c’est ici que tu en es' : 'continuer par cette étape'}</button>` : '<p class="verdict ok">étape vécue. les mots reviennent dans tes révisions.</p>'}
   ${sc.length ? `<h2>relire l’histoire</h2>${sc.map(s => `<button class="btn clair" data-sc="${s.id}">${esc(nom(s.data.titre))}</button>`).join('')}` : ''}</div>`;
   $('#x').onclick = accueil; if ($('#ch')) $('#ch').onclick = () => { S.choix = st; sauver(); accueil(); };
@@ -193,7 +195,8 @@ async function surprise(id) {
 let voix = null; const synth = window.speechSynthesis;
 function choisirVoix() { const v = synth ? synth.getVoices() : [], l = x => x.lang.replace('_', '-').toLowerCase(); for (const p of ['es-ve', 'es-co', 'es-419', 'es-mx', 'es-us', 'es-']) { const f = v.find(x => l(x).startsWith(p)); if (f) { voix = f; return; } } }
 choisirVoix(); if (synth) synth.onvoiceschanged = choisirVoix;
-function dire(t, lent) { if (!synth) return toast('pas de voix sur cet appareil'); synth.cancel(); const u = new SpeechSynthesisUtterance(nom(t)); if (voix) u.voice = voix; u.lang = voix ? voix.lang : 'es-MX'; u.rate = lent ? .6 : .92; synth.speak(u); }
+let muet = prueba; if (prueba) addEventListener('pointerdown', () => { muet = false; }, true); // en essai : pas de voix avant qu'on touche l'écran
+function dire(t, lent) { if (muet) return; if (!synth) return toast('pas de voix sur cet appareil'); synth.cancel(); const u = new SpeechSynthesisUtterance(nom(t)); if (voix) u.voice = voix; u.lang = voix ? voix.lang : 'es-MX'; u.rate = lent ? .6 : .92; synth.speak(u); }
 let rec = null, flux = null;
 function arreter() { try { synth?.cancel(); } catch {} if (rec && rec.state === 'recording') { rec.onstop = null; rec.stop(); } flux?.getTracks().forEach(t => t.stop()); rec = flux = null; }
 async function micro(b, sortie) {
@@ -218,7 +221,7 @@ function seance(min) {
   if (!file.length || (!st && file.length < 2)) { const m = melange(tousMots().filter(x => S.cartes[cle(x)])).slice(0, min); if (m.length && !cartes.length) file.push({ type: 'cartes', liste: m }); }
   if (perso.length) { const i = file.at(-1)?.type === 'parler' ? file.length - 1 : file.length; file.splice(i, 0, { type: 'mots', u: { mots: perso } }); } // ses mots perso, présentés puis demandés, après l'histoire
   if (file.at(-1)?.type !== 'parler') { // on finit toujours par parler
-    const connus = []; for (const s in U) U[s].forEach((u, i) => { if (S.fait[s + i + 'l'] || file.some(f => f.u === u)) connus.push(...u.parler); });
+    const connus = []; for (const s in U) U[s].forEach((u, i) => { if (S.fait[cu(s, i) + 'l'] || file.some(f => f.u === u)) connus.push(...u.parler); });
     if (connus.length) file.push({ type: 'parler', u: { parler: melange(connus).slice(0, min === 5 ? 1 : 2) } });
   }
   idx = 0; total = file.length; montrer();
@@ -340,5 +343,14 @@ async function fin() {
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !demo && !apercu) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.addEventListener('online', () => { if (S.t && !apercu && !demo && code) sauver(); });
-charger().then(o => { if (o) accueil(); });
+if (prueba) {
+  app.innerHTML = '<p class="gris">un moment…</p>';
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== parent || e.data?.vida !== 'prueba') return;
+    const { tipo, unit } = e.data; muet = true; S = neuf(); arreter();
+    if (!ECR[tipo]) { app.innerHTML = '<p class="gris">rien à montrer pour l’instant.</p>'; return; }
+    const deb = () => { file = [{ type: tipo, u: unit }]; idx = 0; total = 0; montrer(); }; libre = deb; deb();
+  });
+  parent.postMessage({ vida: 'listo' }, location.origin);
+} else charger().then(o => { if (o) accueil(); });
 })();
