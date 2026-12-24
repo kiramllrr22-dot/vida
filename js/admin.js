@@ -41,7 +41,7 @@ function login(m) {
 async function charger() {
   const [a, b, c] = await Promise.all([db.from('vida_reglages').select('*').eq('id', 1).maybeSingle(), db.from('vida_contenu').select(CH).order('pos').order('created_at'), db.from('vida_progres').select('*').eq('id', 1).maybeSingle()]);
   if (a.error || b.error || c.error || !a.data) { app.innerHTML = `<div class="pile"><h1>presque.</h1><p>les tables n’existent pas encore : lance le fichier vida-base.sql dans supabase, puis recharge cette page.</p><p class="gris petit">${esc((a.error || b.error || c.error || {}).message)}</p></div>`; return false; }
-  reg = a.data; items = b.data; prog = c.data || {}; return true;
+  reg = a.data; window.poserUnites(reg.data.unidades); items = b.data; prog = c.data || {}; return true;
 }
 const O = { progres: 'progression', escena: 'histoire', surprise: 'surprises', mot: 'mots', mision: 'missions', chansons: 'chansons', coller: 'écrire avec claude', reglages: 'réglages et lien' };
 function dessiner() {
@@ -61,7 +61,7 @@ function progres() {
   z.innerHTML = `<p class="gris">dernière activité : ${new Date(s.t).toLocaleString('fr-CH', { dateStyle: 'long', timeStyle: 'short' })}</p>
   <div class="chiffres"><div><b>${Object.keys(J).length}</b>jours pratiqués</div><div><b>${tot}</b>minutes</div><div><b>${su}</b>mots bien ancrés, sur ${Object.keys(C).length} vus</div><div><b>${Object.keys(s.missions || {}).length}</b>missions faites</div><div><b>${Object.keys(s.chansons || {}).length}</b>chansons racontées</div></div>
   <div class="bloc"><h3>minutes, 14 derniers jours</h3><div class="jours">${js.map(([d, m]) => `<div>${m || ''}<i style="height:${m / max * 70}%"></i>${d}</div>`).join('')}</div></div>
-  <div class="bloc"><h3>étapes</h3>${E.filter(e => U[e.id] || items.some(i => i.kind === 'escena' && i.stage === e.id)).map(e => { if (!U[e.id]) return `<p>${e.nom} : ${(s.finies || []).includes(e.id) ? 'terminée' : 'en cours ou à venir'}</p>`; const n = U[e.id].length, f = U[e.id].filter((_, i) => s.fait?.[e.id + i + 'p']).length; return `<p>${e.nom} : ${(s.finies || []).includes(e.id) ? 'terminée' : f + ' chapitre' + (f > 1 ? 's' : '') + ' sur ' + n}</p>`; }).join('')}</div>
+  <div class="bloc"><h3>étapes</h3>${E.filter(e => U[e.id] || items.some(i => i.kind === 'escena' && i.stage === e.id)).map(e => { if (!U[e.id]) return `<p>${e.nom} : ${(s.finies || []).includes(e.id) ? 'terminée' : 'en cours ou à venir'}</p>`; const n = U[e.id].length, f = U[e.id].filter((_, i) => s.fait?.[window.cleUnite(e.id, i) + 'p']).length; return `<p>${e.nom} : ${(s.finies || []).includes(e.id) ? 'terminée' : f + ' chapitre' + (f > 1 ? 's' : '') + ' sur ' + n}</p>`; }).join('')}</div>
   <div class="bloc"><h3>quand l’italien s’invite</h3>${top(s.conf || {}, ([k, n]) => `<p>${esc(it[k] || '?')} au lieu de <b>${esc(k.split('|')[0])}</b> <span class="etiq">${n} fois</span></p>`) || '<p class="gris">aucune confusion pour l’instant.</p>'}</div>
   <div class="bloc"><h3>les mots qu’il rate le plus</h3>${top(rates, ([k, n]) => `<p><b>${esc(k.split('|')[0])}</b>, ${esc(k.split('|')[1])} <span class="etiq">${n} fois</span></p>`) || '<p class="gris">aucun.</p>'}</div>`;
 }
@@ -242,7 +242,7 @@ function reglages() {
   const nouveau = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
   deux($('#nv'), () => faire(db.from('vida_reglages').update({ code: nouveau() }).eq('id', 1), 'nouveau lien créé'));
   deux($('#z0'), async () => { const r = await db.from('vida_reglages').update({ code: nouveau() }).eq('id', 1); if (r.error) return toast(r.error.message); faire(db.from('vida_progres').update({ state: {} }).eq('id', 1), 'effacé. son lien a changé : copie le nouveau'); });
-  $('form').onsubmit = e => { e.preventDefault(); const f = e.target; faire(db.from('vida_reglages').update({ data: { ...d, el: f.el.value.trim(), ella: f.ella.value.trim(), apodo: f.apodo.value.trim(), panama: f.panama.value, bienvenida: f.bienvenida.value.trim() } }).eq('id', 1), 'enregistré'); };
+  $('form').onsubmit = e => { e.preventDefault(); const f = e.target; const v = { el: f.el.value.trim(), ella: f.ella.value.trim(), apodo: f.apodo.value.trim(), panama: f.panama.value, bienvenida: f.bienvenida.value.trim() }; majReg(x => Object.assign(x, v), 'enregistré'); };
 }
 demarrer();
 })();

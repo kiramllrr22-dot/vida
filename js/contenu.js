@@ -230,3 +230,15 @@ window.UNITES = {
       parler: [['ayer comí demasiado.', 'hier, j’ai trop mangé.'], ['fuimos a la playa y vimos tortugas.', 'on est allés à la plage et on a vu des tortues.'], ['nunca voy a olvidar este viaje.', 'je n’oublierai jamais ce voyage.']] },
   ],
 };
+
+// chapitres ajoutés depuis tide (réglages.unidades = { étape: [{ id, titre, lecon, … }] }), à la suite de ceux du code. un chapitre incomplet est ignoré.
+// ils ont un id : leur progression ne bouge pas si l'ordre change.
+{
+  const U = window.UNITES, base = Object.fromEntries(Object.entries(U).map(([k, v]) => [k, [...v]]));
+  const ok = u => u && u.id && u.titre && u.lecon && Array.isArray(u.lecon.ex) && ['quiz', 'mots', 'ecoute', 'dialogue', 'parler'].every(k => Array.isArray(u[k]) && u[k].length);
+  window.poserUnites = plus => window.ETAPES.forEach(({ id }) => {
+    const l = [...(base[id] || []), ...(Array.isArray(plus?.[id]) ? plus[id].filter(ok) : [])];
+    if (l.length) U[id] = l; else delete U[id];
+  });
+  window.cleUnite = (st, i) => U[st][i].id || st + i;
+}
