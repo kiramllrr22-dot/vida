@@ -232,12 +232,24 @@ function chansons() {
   $('#aj').onsubmit = e => { e.preventDefault(); const f = e.target, id = (f.l.value.match(/track[/:]([A-Za-z0-9]{22})/) || [])[1]; if (!id) return toast('il faut le lien d’une chanson (avec « track » dedans)'); if (L.some(c => c.id === id)) return toast('elle y est déjà'); majReg(x => { x.canciones = [{ id, t: f.t.value.trim(), a: f.a.value.trim() }, ...base(x)]; }, 'ajoutée'); };
   z.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { if (!b.dataset.sur) { b.dataset.sur = 1; b.textContent = 'retirer ?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sur; b.textContent = '×'; } }, 3500); return; } majReg(x => { x.canciones = base(x).filter(c => c.id !== b.dataset.x); }, 'retirée'); });
 }
+// carte à scanner : le code secret reste dans la page, rien n'est envoyé ailleurs.
+async function carteQr(d) {
+  const q = window.qrcode(0, 'H'); q.addData(lien()); q.make(); const n = q.getModuleCount(), W = 1080, H = 1320, t = Math.floor(800 / n), L = t * n, x0 = (W - L) / 2, y0 = 300;
+  await document.fonts.load('700 80px gabarito'); const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#FFF8EC'; g.fillRect(0, 0, W, H); g.fillStyle = '#24324F'; g.textAlign = 'center'; g.font = '700 84px gabarito, sans-serif'; g.fillText('para ti, ' + (d.apodo || 'cariño').toLowerCase(), W / 2, 150, W - 120);
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0 - t * 4, y0 - t * 4, L + t * 8, L + t * 8, 48); g.fill(); g.fillStyle = '#24324F';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(x0 + k * t, y0 + r * t, t, t);
+  const s = L * .2, i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 32 32">${window.DIBUJOS.perezoso}</svg>`); await i.decode();
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect((W - s) / 2, y0 + (L - s) / 2, s, s, 24); g.fill(); g.drawImage(i, (W - s * .84) / 2, y0 + (L - s * .84) / 2, s * .84, s * .84);
+  g.fillStyle = '#626C82'; g.font = '400 46px gabarito, sans-serif'; g.fillText('escanéame', W / 2, H - 80); return c.toDataURL('image/png');
+}
 function reglages() {
   const d = reg.data, z = $('#z');
-  z.innerHTML = `<div class="bloc pile"><h2>son lien personnel</h2><p>envoie-le-lui le jour j. toute personne qui a ce lien peut ouvrir l’app, donc garde-le pour vous deux.</p><p class="code petit" style="overflow-wrap:anywhere">${esc(lien())}</p><button class="btn" id="cp">copier le lien</button><button class="btn clair" id="nv">créer un nouveau lien (l’ancien ne marchera plus)</button></div>
+  z.innerHTML = `<div class="bloc pile"><h2>son lien personnel</h2><p>envoie-le-lui le jour j. toute personne qui a ce lien peut ouvrir l’app, donc garde-le pour vous deux.</p><p class="code petit" style="overflow-wrap:anywhere">${esc(lien())}</p><button class="btn" id="cp">copier le lien</button><h3>son qr code</h3><img id="qr" class="photo" style="max-width:320px" alt="qr code qui ouvre l’app de ${esc(d.el)}"><a class="btn clair" id="dl" download="vida-qr.png">télécharger l’image</a><p class="gris petit">sur téléphone, garde le doigt appuyé sur l’image pour l’enregistrer. si tu changes son lien, ce qr code change aussi : reprends le nouveau.</p><button class="btn clair" id="nv">créer un nouveau lien (l’ancien ne marchera plus)</button></div>
   <form class="pile bloc"><h2>réglages</h2><label>son prénom<input name="el" value="${esc(d.el)}"></label><label>le petit nom que tu lui donnes<input name="apodo" value="${esc(d.apodo || 'cariño')}"></label><label>ton prénom<input name="ella" value="${esc(d.ella)}"></label><label>date du départ au panama (pour le compte à rebours)<input type="date" name="panama" value="${esc(d.panama)}"></label><label>message de la toute première ouverture<textarea name="bienvenida" style="min-height:130px">${esc(d.bienvenida)}</textarea></label><button class="btn">enregistrer</button></form>
   <div class="bloc pile"><h2>remettre à zéro</h2><p>efface sa progression. utile si tu as testé son lien avant de le lui offrir.</p><button class="btn clair" id="z0">effacer la progression</button></div>`;
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(lien()); toast('lien copié'); } catch { toast('sélectionne le lien et copie-le à la main'); } };
+  carteQr(d).then(u => { if ($('#qr')) { $('#qr').src = u; $('#dl').href = u; } }).catch(() => toast('le qr code n’a pas pu être créé, copie le lien'));
   const deux = (b, f) => { const t = b.textContent; b.onclick = () => { if (!b.dataset.s) { b.dataset.s = 1; b.textContent = 'sûre ? touche encore'; setTimeout(() => { if (b.isConnected) { delete b.dataset.s; b.textContent = t; } }, 4000); } else f(); }; };
   const nouveau = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
   deux($('#nv'), () => faire(db.from('vida_reglages').update({ code: nouveau() }).eq('id', 1), 'nouveau lien créé'));
